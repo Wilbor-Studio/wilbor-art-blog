@@ -6,6 +6,7 @@ import { IconX } from '@/components/IconX';
 import Markdown from '@/components/Markdown';
 import ShareProjectButton from '@/components/ShareProjectButton';
 import ShareTagButton from '@/components/ShareTagButton';
+import { OPEN_PROJECT_EVENT } from '@/components/ProjectSearch';
 import { matchesTags, toggleTag } from '@/utility/tag-filter';
 import { MarkdownRenderer } from '@/lib/markdown/MarkdownRenderer';
 import '@/styles/slider-custom.css';
@@ -900,6 +901,41 @@ export default function PhotoGridContainer({
 
         window.addEventListener('wilbor:close-expanded-project', handler as EventListener);
         return () => window.removeEventListener('wilbor:close-expanded-project', handler as EventListener);
+    }, []);
+
+    // A busca (Ctrl+K, ProjectSearch) pede para abrir um projeto: vai para a
+    // página dele e abre o card. Se o filtro atual o deixa de fora, limpa o
+    // filtro; o efeito de troca de filtro acima leva à página do card aberto.
+    const openFromSearchRef = useRef<(permlink: string) => void>(() => {});
+    openFromSearchRef.current = (permlink: string) => {
+        const index = mediaGroups.findIndex(group => group.permlink === permlink);
+        if (index < 0 && selectedTags.length > 0) {
+            setSelectedTags([]);
+        } else if (index >= 0) {
+            setPageAnchor(index);
+        }
+        setExpandedPermlinks([permlink]);
+        const url = new URL(window.location.href);
+        url.searchParams.set('project', permlink);
+        window.history.pushState({}, '', url.toString());
+        // A rolagem padrão (efeito de expandedPermlinks) é medida enquanto a
+        // página ainda troca (card anterior fechando, outra página da grade,
+        // grade reabrindo) e às vezes passava do card. Depois que assenta,
+        // confere e corrige.
+        window.setTimeout(() => {
+            const card = cardRefs.current[permlink];
+            if (!card) return;
+            const drift = card.getBoundingClientRect().top - (headerOffset() + 20);
+            if (Math.abs(drift) > 4) window.scrollTo({ top: window.scrollY + drift, behavior: 'smooth' });
+        }, 700);
+    };
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const permlink = (event as CustomEvent<string>).detail;
+            if (permlink) openFromSearchRef.current(permlink);
+        };
+        window.addEventListener(OPEN_PROJECT_EVENT, handler);
+        return () => window.removeEventListener(OPEN_PROJECT_EVENT, handler);
     }, []);
 
     // Função para atualizar URL quando expandir/colapsar card

@@ -11,6 +11,7 @@ import PartnersContent from '@/components/PartnersContent';
 import SoundContent from '@/components/SoundContent';
 import ScrollReveal from '@/components/ScrollReveal';
 import ClosedBandsShimmer from '@/components/ClosedBandsShimmer';
+import ProjectSearch, { OPEN_PROJECT_EVENT } from '@/components/ProjectSearch';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { memo, useCallback, useEffect, useState } from 'react';
 import ProjectsClient from './ProjectsClient';
@@ -74,6 +75,19 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
     setSelectedTags(tags);
     if (tags.length > 0) setProjectsOpen(true);
   }, []);
+
+  // Busca (Ctrl+K): abre a grade, se estiver recolhida, e pede a ela o
+  // projeto, ou filtra pela tag e rola até o começo da grade.
+  const handleSearchProject = useCallback((permlink: string) => {
+    setProjectsOpen(true);
+    window.dispatchEvent(new CustomEvent(OPEN_PROJECT_EVENT, { detail: permlink }));
+  }, []);
+  const handleSearchTag = useCallback((tag: string) => {
+    // Fecha o card aberto (e tira o projeto da URL) antes de filtrar.
+    window.dispatchEvent(new CustomEvent('wilbor:close-expanded-project'));
+    handleTagsChange([tag]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [handleTagsChange]);
 
   // Handler para navegação por hash (scroll suave até a seção)
   const handleMenuItemClick = useCallback((href: string) => {
@@ -252,6 +266,12 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
         onToggleProjects={toggleProjects}
       />
       <ClosedBandsShimmer gridOpen={projectsOpen} />
+      <ProjectSearch
+        posts={projectsProps.posts}
+        tags={projectsProps.tags}
+        onSelectProject={handleSearchProject}
+        onSelectTag={handleSearchTag}
+      />
 
       <div className="flex flex-col w-full">
         {/* PROJETOS: a grade de cards. Recolhe tocando na faixa do header,

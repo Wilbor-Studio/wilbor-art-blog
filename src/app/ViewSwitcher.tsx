@@ -1,4 +1,6 @@
 "use client";
+import { BiSearch } from 'react-icons/bi';
+import { OPEN_SEARCH_EVENT } from '@/components/ProjectSearch';
 import {
     PATH_GRID
 } from '@/app/paths';
@@ -175,6 +177,24 @@ export default function ViewSwitcher({
             ao centro das setas de abrir/fechar. */}
         <div className="pointer-events-none absolute inset-0 z-10 px-4 sm:px-8 md:px-12">
           <div className="mx-auto flex h-full w-full max-w-4xl items-center justify-end">
+            {/* Busca (ProjectSearch): só na página de projetos, onde ela
+                está montada. Também abre com Ctrl+K e "/". */}
+            {isLandingPage && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SEARCH_EVENT))}
+                aria-label="Buscar projetos"
+                title="Buscar projetos (Ctrl+K)"
+                className={[
+                  // O tailwind.css dá borda, fundo, sombra e padding a todo <button>.
+                  'pointer-events-auto border-0 bg-transparent shadow-none rounded-none p-0',
+                  'mr-2 flex h-11 w-11 items-center justify-center md:mr-4',
+                  'text-gray-500 transition-opacity hover:opacity-75',
+                ].join(' ')}
+              >
+                <BiSearch size={26} aria-hidden />
+              </button>
+            )}
             {/* Botão de 64px com -mr-4 próprio: centro 16px antes da borda. */}
             <div className="pointer-events-auto -mr-1.5 flex h-11 items-center md:hidden">
               <DrawerTagsMobile {...drawerProps} />
