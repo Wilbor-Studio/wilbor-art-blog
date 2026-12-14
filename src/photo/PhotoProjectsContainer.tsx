@@ -683,7 +683,10 @@ const MediaItem = ({
                                 transform: 'translateZ(0)'
                             }}
                         >
-                            {images.length > 0 && (
+                            {/* Pelo texto do post, não pelas imagens: projeto só
+                                com vídeo em iframe (ex.: Festival de Cultura
+                                Digital) não tem imagem e abria vazio. */}
+                            {!!mainItem.hiveMetadata?.body && (
                                 <div className="w-full max-w-none text-left" style={{ margin: 0, padding: 0 }}>
                                     <Markdown videoPoster={updatedThumbnail || thumbnailUrl || undefined} inExpandedCard={true} hasLittleContent={!hasLargeContent}>
                                         {mainItem.hiveMetadata?.body ?? ''}
@@ -840,7 +843,14 @@ export default function PhotoGridContainer({
     // Filtro mudou (card, menu ou link): volta para a primeira página, ou
     // para a página do projeto aberto, se ele continua na lista.
     const tagsKey = selectedTags.join(',');
+    const lastTagsKey = useRef(tagsKey);
     useEffect(() => {
+        // Na montagem o filtro não mudou. Sem esta guarda, o efeito rodava
+        // logo depois do que abre o projeto do link (?project=) e, como ainda
+        // via a lista de abertos vazia, voltava para a página 1: link de
+        // projeto fora da primeira página abria a grade sem o projeto.
+        if (lastTagsKey.current === tagsKey) return;
+        lastTagsKey.current = tagsKey;
         const open = expandedPermlinks.length === 1
             ? mediaGroups.findIndex(({ permlink }) => permlink === expandedPermlinks[0])
             : -1;
