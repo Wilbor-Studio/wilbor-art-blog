@@ -3,6 +3,7 @@ import rehypeRaw from 'rehype-raw';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import ExpandableCarousel from './ExpandableCarousel';
+import FullscreenVideoFrame from './FullscreenVideoFrame';
 import ImageCarousel from './ImageCarousel';
 import { EXHIBITION_DATE_PATTERN } from '@/utility/exhibition-markdown';
 
@@ -435,7 +436,7 @@ export default function Markdown({ children, className = '', removeMedia = false
             if (isAbsolute) {
                 const { style, ...rest } = props;
                 return (
-                    <div
+                    <FullscreenVideoFrame
                         style={{
                             position: 'absolute',
                             inset: 0,
@@ -455,13 +456,13 @@ export default function Markdown({ children, className = '', removeMedia = false
                             }}
                             allowFullScreen
                         />
-                    </div>
+                    </FullscreenVideoFrame>
                 );
             }
 
             // Fallback para iframes "soltos" (sem wrapper do provider)
             return (
-                <div
+                <FullscreenVideoFrame
                     className="w-full rounded-lg overflow-hidden bg-black"
                     style={{
                         width: '100%',
@@ -484,7 +485,7 @@ export default function Markdown({ children, className = '', removeMedia = false
                         }}
                         allowFullScreen
                     />
-                </div>
+                </FullscreenVideoFrame>
             );
         },
     };

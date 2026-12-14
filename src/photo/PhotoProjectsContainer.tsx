@@ -678,10 +678,10 @@ const MediaItem = ({
                                 "flex flex-col items-start w-full bg-white dark:bg-black",
                                 "flex-1 overflow-visible"
                             )}
-                            style={{
-                                position: 'relative',
-                                transform: 'translateZ(0)'
-                            }}
+                            // Sem transform aqui: ele viraria a referência do
+                            // position: fixed e a tela cheia dos vídeos
+                            // (FullscreenVideoFrame) ficaria presa no card.
+                            style={{ position: 'relative' }}
                         >
                             {/* Pelo texto do post, não pelas imagens: projeto só
                                 com vídeo em iframe (ex.: Festival de Cultura
