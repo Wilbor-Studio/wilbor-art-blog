@@ -1,4 +1,7 @@
 "use client";
+import { BiSearch } from 'react-icons/bi';
+import { OPEN_SEARCH_EVENT, SearchPost } from '@/components/ProjectSearch';
+import { isPageScrollLocked } from '@/utility/scroll-lock';
 import {
     PATH_GRID
 } from '@/app/paths';
@@ -30,6 +33,10 @@ export default function ViewSwitcher({
     tagCounts?: Record<string, number>;
     selectedTags: string[];
     setSelectedTags?: (tags: string[]) => void;
+    /** Itens da grade, para o campo de busca do menu achar projetos. */
+    posts?: SearchPost[];
+    /** Abre o card de um projeto achado no menu. */
+    onSelectProject?: (permlink: string) => void;
   }
   onMenuItemClick?: (href: string) => void;
   /** Grade de projetos aberta? Com onToggleProjects, a faixa do header abre e fecha a grade. */
@@ -51,6 +58,12 @@ export default function ViewSwitcher({
     const update = () => {
       ticking = false;
       const y = window.scrollY;
+      // Com menu ou painel aberto o header fica como está (a página pode
+      // ainda andar por scrollTo, ex.: ao marcar uma tag).
+      if (isPageScrollLocked()) {
+        lastY = y;
+        return;
+      }
       const delta = y - lastY;
       if (y < 120) setHeaderHidden(false);
       else if (delta > 8) setHeaderHidden(true);
@@ -109,8 +122,8 @@ export default function ViewSwitcher({
       active: currentSelection === 'som',
     }] : [],
     {
-      text: "PARCEIROS",
-      mobileText: "PARCEIROS",
+      text: "PARCEIROS / CONEXÕES",
+      mobileText: "PARCEIROS / CONEXÕES",
       href: `${PATH_GRID}#partners`,
       active: currentSelection === 'partners',
     },
@@ -129,13 +142,15 @@ export default function ViewSwitcher({
 
   const isDarkMode = mounted && (theme === 'dark' || (theme === 'system' && systemTheme === 'dark'));
   // Header: preto no dark, uma faixa cinza-clara no light, com o restante da página permanecendo branco
-  const headerBgColor = isDarkMode ? '#000000' : '#e5e5e5'; // gray-200 aproximado do fundo cinza do header
+  const headerBgColor = isDarkMode ? '#000000' : '#c8c8c8'; // topo da escala de cinzas das faixas (--tone-* em exhibitions.css)
 
   const drawerProps = {
     tags: tagsToUse,
     tagCounts: drawerTagsProps?.tagCounts,
     selectedTags: drawerTagsProps?.selectedTags ?? [],
     setSelectedTags: drawerTagsProps?.setSelectedTags,
+    posts: drawerTagsProps?.posts,
+    onSelectProject: drawerTagsProps?.onSelectProject,
     menuItems,
     onMenuItemClick,
   };
@@ -175,6 +190,24 @@ export default function ViewSwitcher({
             ao centro das setas de abrir/fechar. */}
         <div className="pointer-events-none absolute inset-0 z-10 px-4 sm:px-8 md:px-12">
           <div className="mx-auto flex h-full w-full max-w-4xl items-center justify-end">
+            {/* Busca (ProjectSearch): só na página de projetos, onde ela
+                está montada. Também abre com Ctrl+K e "/". */}
+            {isLandingPage && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SEARCH_EVENT))}
+                aria-label="Buscar projetos"
+                title="Buscar projetos (Ctrl+K)"
+                className={[
+                  // O tailwind.css dá borda, fundo, sombra e padding a todo <button>.
+                  'pointer-events-auto border-0 bg-transparent shadow-none rounded-none p-0',
+                  'mr-2 flex h-11 w-11 items-center justify-center md:mr-4',
+                  'text-gray-600 dark:text-gray-500 transition-opacity hover:opacity-75',
+                ].join(' ')}
+              >
+                <BiSearch size={26} aria-hidden />
+              </button>
+            )}
             {/* Botão de 64px com -mr-4 próprio: centro 16px antes da borda. */}
             <div className="pointer-events-auto -mr-1.5 flex h-11 items-center md:hidden">
               <DrawerTagsMobile {...drawerProps} />

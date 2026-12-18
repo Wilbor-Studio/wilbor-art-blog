@@ -4,10 +4,13 @@ import { IconX } from '@/components/IconX';
 import { buildTagsUrl, toggleTag } from '@/utility/tag-filter';
 import { clsx } from 'clsx/lite';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { lockPageScroll } from '@/utility/scroll-lock';
 import TagFilterList from './TagFilterList';
+import type { SearchPost } from '@/components/ProjectSearch';
 import ThemeToggle from './ThemeToggle';
 
-export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], setSelectedTags, menuItems, onMenuItemClick }: {
+export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], setSelectedTags, menuItems, onMenuItemClick, posts, onSelectProject }: {
     tags: string[];
     tagCounts?: Record<string, number>;
     selectedTags?: string[];
@@ -15,6 +18,8 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
     setSelectedTags?: (tags: string[]) => void;
     menuItems: { text: string; mobileText: string; href: string; active: boolean }[];
     onMenuItemClick?: (href: string) => void;
+    posts?: SearchPost[];
+    onSelectProject?: (permlink: string) => void;
 }) {
     const [showMobileTags, setShowMobileTags] = useState(false);
     const [drawerVisible, setDrawerVisible] = useState(false);
@@ -30,7 +35,6 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
         if (showMobileTags) {
             setIsAnimating(true);
             setDrawerVisible(true);
-            document.body.style.overflow = 'hidden';
             // Força o browser a renderizar primeiro com translate-x-full antes de animar
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
@@ -46,15 +50,17 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
                 const timeout = setTimeout(() => {
                     setDrawerVisible(false);
                     setIsAnimating(false);
-                    document.body.style.overflow = '';
                 }, 400);
                 return () => clearTimeout(timeout);
             }
         }
-        return () => {
-            document.body.style.overflow = '';
-        };
     }, [showMobileTags, drawerVisible]);
+
+    // Menu na tela (abrindo, aberto ou fechando): a página não rola por baixo.
+    useEffect(() => {
+        if (!drawerVisible) return;
+        return lockPageScroll();
+    }, [drawerVisible]);
 
     // Várias tags podem ficar marcadas (o filtro mostra projetos com qualquer
     // uma delas). No celular a gaveta cobre a tela, então ela fecha ao
@@ -86,7 +92,9 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
             >
                 <IconMenu width={44} />
             </button>
-            {drawerVisible && (
+            {/* Fora do header (portal): o header some ao rolar com um transform,
+            e o fixed do menu passaria a contar a partir dele. */}
+        {drawerVisible && mounted && createPortal(
                 <>
                     <div
                         className={clsx(
@@ -130,7 +138,7 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
                                 <IconX size={28} />
                             </button>
                         </div>
-                        <div className="flex-1 overflow-y-auto bg-white dark:bg-neutral-900 px-4 pt-2 pb-24">
+                        <div className="flex-1 overflow-y-auto overscroll-contain bg-white dark:bg-neutral-900 px-4 pt-2 pb-24">
                             <div className="flex flex-col gap-4 w-full max-w-sm mx-auto">
                                 {menuItems.map((item, idx) => {
                                     const isLink = !onMenuItemClick;
@@ -183,6 +191,11 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
                                             setSelectedTags?.([]);
                                             setTimeout(() => setShowMobileTags(false), 100);
                                         }}
+                                        posts={posts}
+                                        onSelectProject={onSelectProject && (permlink => {
+                                          setShowMobileTags(false);
+                                          onSelectProject(permlink);
+                                        })}
                                     />
                                 )}
                             </div>
@@ -194,7 +207,8 @@ export default function DrawerTagsMobile({ tags, tagCounts, selectedTags = [], s
                             </div>
                         )}
                     </aside>
-                </>
+                </>,
+                document.body,
             )}
         </div>
     );

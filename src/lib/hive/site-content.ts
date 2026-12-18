@@ -74,7 +74,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   },
   sectionTitles: {
     about: 'Sobre Wilbor',
-    partners: 'Parceiros',
+    partners: 'Parceiros / Conexões',
     sound: 'Bota o som',
   },
   sectionImages: {

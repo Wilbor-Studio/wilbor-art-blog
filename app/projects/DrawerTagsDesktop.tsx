@@ -4,10 +4,13 @@ import { IconX } from '@/components/IconX';
 import { buildTagsUrl, toggleTag } from '@/utility/tag-filter';
 import { clsx } from 'clsx/lite';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { lockPageScroll } from '@/utility/scroll-lock';
 import TagFilterList from './TagFilterList';
+import type { SearchPost } from '@/components/ProjectSearch';
 import ThemeToggle from './ThemeToggle';
 
-export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], setSelectedTags, menuItems, onMenuItemClick }: {
+export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], setSelectedTags, menuItems, onMenuItemClick, posts, onSelectProject }: {
   tags: string[];
   tagCounts?: Record<string, number>;
   selectedTags?: string[];
@@ -15,6 +18,8 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
   setSelectedTags?: (tags: string[]) => void;
   menuItems: { text: string; href: string; active: boolean }[];
   onMenuItemClick?: (href: string) => void;
+  posts?: SearchPost[];
+  onSelectProject?: (permlink: string) => void;
 }) {
   const [showDrawer, setShowDrawer] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -30,7 +35,6 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
     if (showDrawer) {
       setIsAnimating(true);
       setDrawerVisible(true);
-      document.body.style.overflow = 'hidden';
       // Força o browser a renderizar primeiro com translate-x-full antes de animar
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -46,15 +50,17 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
         const timeout = setTimeout(() => {
           setDrawerVisible(false);
           setIsAnimating(false);
-          document.body.style.overflow = '';
         }, 400);
         return () => clearTimeout(timeout);
       }
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
   }, [showDrawer, drawerVisible]);
+
+  // Menu na tela (abrindo, aberto ou fechando): a página não rola por baixo.
+  useEffect(() => {
+    if (!drawerVisible) return;
+    return lockPageScroll();
+  }, [drawerVisible]);
 
   // Várias tags podem ficar marcadas (o filtro mostra projetos com qualquer
   // uma delas). A gaveta do desktop fica aberta ao marcar: a grade
@@ -85,7 +91,9 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
       >
         <IconMenu width={32} />
       </button>
-      {drawerVisible && (
+      {/* Fora do header (portal): o header some ao rolar com um transform,
+          e o fixed do menu passaria a contar a partir dele. */}
+      {drawerVisible && mounted && createPortal(
         <>
           <div
             className={clsx(
@@ -129,7 +137,7 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
                 <IconX size={28} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto bg-white dark:bg-neutral-900 px-4 pt-2 pb-24">
+            <div className="flex-1 overflow-y-auto overscroll-contain bg-white dark:bg-neutral-900 px-4 pt-2 pb-24">
               <div className="flex flex-col gap-4 w-full max-w-xs mx-auto">
                 {/* Navegação */}
                 {menuItems.map((item, idx) => (
@@ -165,6 +173,11 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
                     selectedTags={selectedTags}
                     onToggle={handleTagSelection}
                     onClear={() => setSelectedTags?.([])}
+                    posts={posts}
+                    onSelectProject={onSelectProject && (permlink => {
+                      setShowDrawer(false);
+                      onSelectProject(permlink);
+                    })}
                   />
                 )}
               </div>
@@ -176,7 +189,8 @@ export default function DrawerTagsDesktop({ tags, tagCounts, selectedTags = [], 
               </div>
             )}
           </aside>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );

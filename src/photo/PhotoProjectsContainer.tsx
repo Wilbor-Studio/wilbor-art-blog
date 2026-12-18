@@ -6,6 +6,7 @@ import { IconX } from '@/components/IconX';
 import Markdown from '@/components/Markdown';
 import ShareProjectButton from '@/components/ShareProjectButton';
 import ShareTagButton from '@/components/ShareTagButton';
+import { OPEN_PROJECT_EVENT } from '@/components/ProjectSearch';
 import { matchesTags, toggleTag } from '@/utility/tag-filter';
 import { MarkdownRenderer } from '@/lib/markdown/MarkdownRenderer';
 import '@/styles/slider-custom.css';
@@ -478,7 +479,9 @@ const MediaItem = ({
                     isFeatured={mainItem.isFeatured}
                 />
             )}
-            <div className={clsx(
+            {/* data-card-content: o container mede este bloco para saber
+                quantas linhas da grade o card aberto ocupa. */}
+            <div data-card-content="" className={clsx(
                 'w-full',
                 isExpanded && 'transition-all duration-300',
                 isExpanded
@@ -678,12 +681,15 @@ const MediaItem = ({
                                 "flex flex-col items-start w-full bg-white dark:bg-black",
                                 "flex-1 overflow-visible"
                             )}
-                            style={{
-                                position: 'relative',
-                                transform: 'translateZ(0)'
-                            }}
+                            // Sem transform aqui: ele viraria a referência do
+                            // position: fixed e a tela cheia dos vídeos
+                            // (FullscreenVideoFrame) ficaria presa no card.
+                            style={{ position: 'relative' }}
                         >
-                            {images.length > 0 && (
+                            {/* Pelo texto do post, não pelas imagens: projeto só
+                                com vídeo em iframe (ex.: Festival de Cultura
+                                Digital) não tem imagem e abria vazio. */}
+                            {!!mainItem.hiveMetadata?.body && (
                                 <div className="w-full max-w-none text-left" style={{ margin: 0, padding: 0 }}>
                                     <Markdown videoPoster={updatedThumbnail || thumbnailUrl || undefined} inExpandedCard={true} hasLittleContent={!hasLargeContent}>
                                         {mainItem.hiveMetadata?.body ?? ''}
@@ -700,13 +706,6 @@ const MediaItem = ({
     );
 };
 
-
-const PAGE_BUTTON = clsx(
-    'min-h-[44px] rounded-md border px-5 py-2.5 touch-manipulation',
-    'bg-transparent shadow-none transition-colors',
-    'border-neutral-400 text-neutral-700 hover:border-neutral-900 hover:text-neutral-950',
-    'dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-white dark:hover:text-white',
-);
 
 export default function PhotoGridContainer({
     sidebar,
@@ -840,7 +839,14 @@ export default function PhotoGridContainer({
     // Filtro mudou (card, menu ou link): volta para a primeira página, ou
     // para a página do projeto aberto, se ele continua na lista.
     const tagsKey = selectedTags.join(',');
+    const lastTagsKey = useRef(tagsKey);
     useEffect(() => {
+        // Na montagem o filtro não mudou. Sem esta guarda, o efeito rodava
+        // logo depois do que abre o projeto do link (?project=) e, como ainda
+        // via a lista de abertos vazia, voltava para a página 1: link de
+        // projeto fora da primeira página abria a grade sem o projeto.
+        if (lastTagsKey.current === tagsKey) return;
+        lastTagsKey.current = tagsKey;
         const open = expandedPermlinks.length === 1
             ? mediaGroups.findIndex(({ permlink }) => permlink === expandedPermlinks[0])
             : -1;
@@ -892,6 +898,41 @@ export default function PhotoGridContainer({
         return () => window.removeEventListener('wilbor:close-expanded-project', handler as EventListener);
     }, []);
 
+    // A busca (Ctrl+K, ProjectSearch) pede para abrir um projeto: vai para a
+    // página dele e abre o card. Se o filtro atual o deixa de fora, limpa o
+    // filtro; o efeito de troca de filtro acima leva à página do card aberto.
+    const openFromSearchRef = useRef<(permlink: string) => void>(() => {});
+    openFromSearchRef.current = (permlink: string) => {
+        const index = mediaGroups.findIndex(group => group.permlink === permlink);
+        if (index < 0 && selectedTags.length > 0) {
+            setSelectedTags([]);
+        } else if (index >= 0) {
+            setPageAnchor(index);
+        }
+        setExpandedPermlinks([permlink]);
+        const url = new URL(window.location.href);
+        url.searchParams.set('project', permlink);
+        window.history.pushState({}, '', url.toString());
+        // A rolagem padrão (efeito de expandedPermlinks) é medida enquanto a
+        // página ainda troca (card anterior fechando, outra página da grade,
+        // grade reabrindo) e às vezes passava do card. Depois que assenta,
+        // confere e corrige.
+        window.setTimeout(() => {
+            const card = cardRefs.current[permlink];
+            if (!card) return;
+            const drift = card.getBoundingClientRect().top - (headerOffset() + 20);
+            if (Math.abs(drift) > 4) window.scrollTo({ top: window.scrollY + drift, behavior: 'smooth' });
+        }, 700);
+    };
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const permlink = (event as CustomEvent<string>).detail;
+            if (permlink) openFromSearchRef.current(permlink);
+        };
+        window.addEventListener(OPEN_PROJECT_EVENT, handler);
+        return () => window.removeEventListener(OPEN_PROJECT_EVENT, handler);
+    }, []);
+
     // Função para atualizar URL quando expandir/colapsar card
     const updateUrlForProject = useCallback((permlink: string | null) => {
         if (typeof window === 'undefined') return;
@@ -909,6 +950,42 @@ export default function PhotoGridContainer({
         setHasLargeContentMap(prev => ({ ...prev, [permlink]: isLarge }));
     };
     const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+    // Quantas linhas da grade o card aberto ocupa. Antes era um número fixo
+    // (row-span-6 no computador), e um post curto, só com um vídeo (ex.:
+    // KUSHAZE), ficava com metade do card vazia: a altura vinha das linhas
+    // preenchidas pelos cards ao lado, não do conteúdo. Agora mede o
+    // conteúdo e ocupa só as linhas de que ele precisa. O row-span das
+    // classes fica valendo até a primeira medida.
+    const [expandedRowSpan, setExpandedRowSpan] = useState<number | null>(null);
+    useEffect(() => {
+        setExpandedRowSpan(null);
+        if (expandedPermlinks.length !== 1) return;
+        const permlink = expandedPermlinks[0];
+        const card = cardRefs.current[permlink];
+        const grid = gridTopRef.current;
+        const content = card?.querySelector<HTMLElement>('[data-card-content]');
+        if (!card || !grid || !content) return;
+
+        const measure = () => {
+            const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+            // Altura de uma linha: a do menor card fechado da página. Os que
+            // ficam ao lado de um card aberto comprido saem esticados junto
+            // com a linha, então não servem de medida.
+            const closedHeights = Object.entries(cardRefs.current)
+                .filter(([key, el]) => key !== permlink && el?.isConnected)
+                .map(([, el]) => el!.offsetHeight)
+                .filter(height => height > 0);
+            const rowHeight = closedHeights.length ? Math.min(...closedHeights) : 280;
+            const span = Math.max(1, Math.ceil((content.offsetHeight + gap) / (rowHeight + gap)));
+            setExpandedRowSpan(previous => (previous === span ? previous : span));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(content);
+        observer.observe(grid);
+        return () => observer.disconnect();
+    }, [expandedPermlinks, columns, page]);
     useEffect(() => {
         if (typeof window === 'undefined') return;
         if (expandedPermlinks.length === 1) {
@@ -990,6 +1067,9 @@ export default function PhotoGridContainer({
                                     outline: 'none',
                                     border: 'none',
                                     boxShadow: 'none',
+                                    ...(isExpanded && expandedRowSpan
+                                        ? { gridRow: `span ${expandedRowSpan} / span ${expandedRowSpan}` }
+                                        : null),
                                 }}
 		                                className={clsx(
 	                            'relative overflow-hidden w-full',
@@ -1005,7 +1085,9 @@ export default function PhotoGridContainer({
 	                                        ? (
                                             hasLargeContentMap[permlink]
                                                 ? 'col-span-2 sm:col-span-2 md:col-span-2 lg:col-span-2 row-span-6 sm:row-span-7 md:row-span-8'
-                                                : 'col-span-1 sm:col-span-1 md:col-span-2 lg:col-span-2 row-span-4 sm:row-span-5 md:row-span-6'
+                                                // Aberto, ocupa sempre 2 colunas: no celular, com 1 coluna
+                                                // (metade da tela), um vídeo ficava com ~150px de largura.
+                                                : 'col-span-2 row-span-4 sm:row-span-5 md:row-span-6'
                                         )
                                         : 'w-full',
 	                                )}
@@ -1035,29 +1117,43 @@ export default function PhotoGridContainer({
                 {pageCount > 1 && (
                     <nav
                         aria-label="Páginas de projetos"
-                        className="mt-10 mb-4 flex items-center justify-center gap-4 font-mono text-xs uppercase tracking-wider"
+                        className="mt-10 mb-4 flex justify-center"
                     >
-                        {page > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => goToPage(page - 1)}
-                                className={PAGE_BUTTON}
-                            >
-                                página anterior
-                            </button>
-                        )}
-                        <span className="text-neutral-500 dark:text-neutral-400">
-                            {page + 1} / {pageCount}
-                        </span>
-                        {page < pageCount - 1 && (
-                            <button
-                                type="button"
-                                onClick={() => goToPage(page + 1)}
-                                className={PAGE_BUTTON}
-                            >
-                                próxima página
-                            </button>
-                        )}
+                        {/* Uma bolinha por página, no vermelho da marca: a
+                            atual cheia e maior, as outras mais claras. Cada
+                            uma leva direto à sua página. */}
+                        <div className="flex flex-wrap items-center justify-center">
+                            {Array.from({ length: pageCount }, (_, index) => {
+                                const current = index === page;
+                                return (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        onClick={() => { if (!current) goToPage(index); }}
+                                        aria-label={`Página ${index + 1} de ${pageCount}`}
+                                        aria-current={current ? 'page' : undefined}
+                                        title={`Página ${index + 1}`}
+                                        className={clsx(
+                                            // O tailwind.css dá borda, fundo e padding a todo <button>.
+                                            'border-0 bg-transparent shadow-none p-0 m-0 rounded-full',
+                                            'flex h-7 w-7 items-center justify-center touch-manipulation',
+                                            'group',
+                                            current ? 'cursor-default' : 'cursor-pointer',
+                                        )}
+                                    >
+                                        <span
+                                            aria-hidden
+                                            className={clsx(
+                                                'block rounded-full bg-[#c03131] transition-all duration-200',
+                                                current
+                                                    ? 'h-3 w-3'
+                                                    : 'h-2 w-2 opacity-35 group-hover:opacity-80',
+                                            )}
+                                        />
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </nav>
                 )}
             </div>

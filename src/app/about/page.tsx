@@ -2,7 +2,7 @@
 'use client';
 
 import { getAllPostsByBlog, getUserAccount } from "@/../lib/hive/hive-client";
-import { isBlockedPermlink } from '@/lib/hive/blocked-posts';
+import { isAboutPost } from '@/lib/hive/about-post';
 import EditPostButton, { SECTION_EDIT_CLASS } from '@/admin/EditPostButton';
 import EditSiteContentButton from '@/admin/EditSiteContentButton';
 import AboutSummary, { ABOUT_SUMMARY_FALLBACK } from '@/components/AboutSummary';
@@ -16,31 +16,6 @@ import { useEffect, useState } from 'react';
 
 import 'swiper/css';
 import 'swiper/css/pagination';
-
-const TITLE_KEYWORDS = [
-  'sobre mim',
-  'about me',
-  'sobre wilbor',
-  'biografia',
-  'perfil'
-];
-
-function normalizeText(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-function isAboutPost(post: any) {
-  if (isBlockedPermlink(post.permlink || '')) {
-    return false;
-  }
-
-  const normalizedTitle = normalizeText(post.title || '');
-  return TITLE_KEYWORDS.some(keyword => normalizedTitle.includes(normalizeText(keyword)));
-}
 
 interface HivePost {
   title: string;
