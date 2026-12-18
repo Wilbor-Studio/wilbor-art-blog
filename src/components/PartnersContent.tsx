@@ -25,6 +25,26 @@ const TITLE_KEYWORDS = [
   'collaboration',
 ];
 
+/**
+ * O site está em português, mas o post de parceiros (escrito pelo artista
+ * na Hive) termina com uma nota em inglês. A tradução é feita só na hora de
+ * mostrar: o post continua como está. Se o artista reescrever a nota, ela
+ * deixa de bater aqui e aparece como ele escreveu.
+ */
+const PARTNERS_TRANSLATIONS: [RegExp, string][] = [
+  [
+    /This list represents only a portion of the partners and collaborators I['’]ve worked with throughout my career\./i,
+    'Esta lista mostra apenas uma parte dos parceiros e colaboradores com quem trabalhei ao longo da carreira.',
+  ],
+];
+
+function translatePartnersBody(body: string): string {
+  return PARTNERS_TRANSLATIONS.reduce(
+    (text, [pattern, portuguese]) => text.replace(pattern, portuguese),
+    body,
+  );
+}
+
 interface HivePost {
   title: string;
   body: string;
@@ -120,8 +140,8 @@ function useDynamicPartnersPost(username: string) {
 
 /**
  * O post de parceiros vem do Hive com uma categoria por título de nível 2,
- * separadas por régua. Cada categoria vira um bloco recolhível para a lista
- * (são mais de 80 nomes no total) não tomar a página inteira de uma vez.
+ * separadas por régua. Cada categoria vira um bloco recolhível, que começa
+ * aberto: quem abre a seção já vê os nomes e fecha o que não quiser.
  */
 function PartnerSections({ body }: { body: string }) {
   const { sections, loose } = splitMarkdownSections(body);
@@ -139,6 +159,9 @@ function PartnerSections({ body }: { body: string }) {
           label={section.title}
           labelOpen={section.title}
           count={section.itemCount}
+          // Ao abrir Parceiros / Conexões, as categorias já vêm abertas (a
+          // seção desmonta ao fechar, então reabrir volta tudo aberto).
+          defaultOpen
         >
           <div className="partner-list">
             <Markdown>{section.content}</Markdown>
@@ -251,7 +274,7 @@ export default function PartnersContent() {
                         </div>
                       )}
                       <PartnerSections
-                        body={post.body.replace(/!\[.*?\]\(.*?\)/g, '')}
+                        body={translatePartnersBody(post.body.replace(/!\[.*?\]\(.*?\)/g, ''))}
                       />
                       {index < hivePosts.length - 1 && (
                         <hr className="border-t border-gray-200 dark:border-gray-700 my-4" />
