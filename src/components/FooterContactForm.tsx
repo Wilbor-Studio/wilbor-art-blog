@@ -45,12 +45,12 @@ export default function FooterContactForm({
     ? `${message.trim()}\n\n— ${name.trim()}`
     : message.trim();
 
-  // contact-button (tailwind.css): um feixe de luz percorre a borda o tempo
-  // todo, com ou sem mensagem.
+  // contact-button (tailwind.css): cara de impresso, com sombra chapada no
+  // vermelho da marca e um "carimbo" ao clicar.
   const buttonBase = [
-    'contact-button flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5',
+    'contact-button flex flex-1 items-center justify-center gap-2 px-3 py-2.5',
     'font-mono text-[11px] uppercase tracking-wider',
-    'border transition-colors',
+    'border',
   ].join(' ');
 
   const enabled = [
@@ -89,7 +89,7 @@ export default function FooterContactForm({
         placeholder="Seu nome (opcional)"
         aria-label="Seu nome"
         className={[
-          'mb-2 w-full rounded-md px-3 py-2 text-left text-sm',
+          'mb-2 w-full rounded-none px-3 py-2 text-left text-sm',
           'border bg-white/70 dark:bg-neutral-950',
           'border-neutral-300 dark:border-neutral-800',
           'placeholder:text-neutral-400 dark:placeholder:text-neutral-600',
@@ -105,7 +105,7 @@ export default function FooterContactForm({
         rows={3}
         placeholder="Escreva sua mensagem…"
         className={[
-          'mb-3 w-full resize-y rounded-md px-3 py-2 text-left text-sm',
+          'mb-3 w-full resize-y rounded-none px-3 py-2 text-left text-sm',
           'border bg-white/70 dark:bg-neutral-950',
           'border-neutral-300 dark:border-neutral-800',
           'placeholder:text-neutral-400 dark:placeholder:text-neutral-600',
