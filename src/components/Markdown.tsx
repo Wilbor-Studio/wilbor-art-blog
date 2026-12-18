@@ -4,6 +4,7 @@ import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import ExpandableCarousel from './ExpandableCarousel';
 import FullscreenVideoFrame from './FullscreenVideoFrame';
+import useVideoAspectRatio from './useVideoAspectRatio';
 import ImageCarousel from './ImageCarousel';
 import { EXHIBITION_DATE_PATTERN } from '@/utility/exhibition-markdown';
 
@@ -149,6 +150,42 @@ function getAudioEmbedHeight(src: string): number | null {
         return decodeURIComponent(src).includes('/sets/') ? 450 : 166;
     }
     return null;
+}
+
+/**
+ * Vídeo em iframe solto (Vimeo, YouTube, IPFS), na proporção do próprio
+ * vídeo quando dá para saber (useVideoAspectRatio), para não sobrar faixa
+ * preta dos lados de vídeos 4:3.
+ */
+function LooseVideoIframe(props: any) {
+    const aspect = useVideoAspectRatio(typeof props.src === 'string' ? props.src : undefined);
+    return (
+        <FullscreenVideoFrame
+            aspect={aspect}
+            className="w-full rounded-lg overflow-hidden bg-black"
+            style={{
+                width: '100%',
+                aspectRatio: String(aspect),
+                position: 'relative',
+                marginTop: '1rem',
+                marginBottom: '1rem',
+            }}
+        >
+            <iframe
+                {...props}
+                className="w-full h-full"
+                style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    border: 0,
+                    ...(typeof props.style === 'object' && props.style ? props.style : null),
+                }}
+                allowFullScreen
+            />
+        </FullscreenVideoFrame>
+    );
 }
 
 export default function Markdown({ children, className = '', removeMedia = false, images, videoPoster, columns = false, inExpandedCard = false, hasLittleContent = false, preserveLineBreaks = false }: MarkdownProps) {
@@ -461,32 +498,7 @@ export default function Markdown({ children, className = '', removeMedia = false
             }
 
             // Fallback para iframes "soltos" (sem wrapper do provider)
-            return (
-                <FullscreenVideoFrame
-                    className="w-full rounded-lg overflow-hidden bg-black"
-                    style={{
-                        width: '100%',
-                        aspectRatio: '16 / 9',
-                        position: 'relative',
-                        marginTop: '1rem',
-                        marginBottom: '1rem',
-                    }}
-                >
-                    <iframe
-                        {...props}
-                        className="w-full h-full"
-                        style={{
-                            position: 'absolute',
-                            inset: 0,
-                            width: '100%',
-                            height: '100%',
-                            border: 0,
-                            ...(typeof props.style === 'object' && props.style ? props.style : null),
-                        }}
-                        allowFullScreen
-                    />
-                </FullscreenVideoFrame>
-            );
+            return <LooseVideoIframe {...props} />;
         },
     };
 

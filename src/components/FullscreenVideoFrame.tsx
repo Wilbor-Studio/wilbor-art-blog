@@ -13,7 +13,8 @@ import { BiExpand, BiX } from 'react-icons/bi';
  * no card, pequeno e fora do centro.
  *
  * Em tela cheia o mesmo iframe vai para uma camada preta que cobre a tela
- * (fixed, inset 0), no maior 16:9 que cabe nela, centralizado: em pé ocupa
+ * (fixed, inset 0), no maior retângulo na proporção do vídeo (`aspect`,
+ * 16:9 se não vier) que cabe nela, centralizado: em pé ocupa
  * a largura, deitado ocupa a altura. Só muda o estilo, então o iframe não
  * recarrega e o vídeo segue tocando de onde estava. O tamanho vem da janela
  * medida em JS (e refeito ao girar o aparelho), não de unidades como dvh.
@@ -30,14 +31,18 @@ export default function FullscreenVideoFrame({
   children,
   className,
   style,
+  aspect = 16 / 9,
 }: {
   children: React.ReactNode
   /** Caixa no fluxo da página (guarda o espaço enquanto o vídeo está em tela cheia). */
   className?: string
   style?: React.CSSProperties
+  /** Largura / altura do vídeo, para a tela cheia não criar faixas pretas a mais. */
+  aspect?: number
 }) {
   const [isFull, setIsFull] = useState(false);
-  // Largura do vídeo em tela cheia: o maior 16:9 que cabe na janela.
+  // Largura do vídeo em tela cheia: o maior retângulo na proporção do
+  // vídeo que cabe na janela.
   const [fullWidth, setFullWidth] = useState(0);
 
   useEffect(() => {
@@ -46,7 +51,7 @@ export default function FullscreenVideoFrame({
     // visível (no iPhone, já sem as barras do Safari).
     const fit = () => setFullWidth(Math.min(
       document.documentElement.clientWidth || window.innerWidth,
-      window.innerHeight * 16 / 9,
+      window.innerHeight * aspect,
     ));
     fit();
     window.addEventListener('resize', fit);
@@ -63,7 +68,7 @@ export default function FullscreenVideoFrame({
       window.removeEventListener('resize', fit);
       window.removeEventListener('orientationchange', fit);
     };
-  }, [isFull]);
+  }, [isFull, aspect]);
 
   const full = isFull && fullWidth > 0;
 
@@ -83,7 +88,7 @@ export default function FullscreenVideoFrame({
               left: '50%',
               top: '50%',
               width: fullWidth,
-              height: fullWidth * 9 / 16,
+              height: fullWidth / aspect,
               transform: 'translate(-50%, -50%)',
             }
             : { position: 'absolute', inset: 0 }}
