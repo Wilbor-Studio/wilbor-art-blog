@@ -2,6 +2,7 @@
 
 import { useHiveAuth } from '@/admin/HiveAuthProvider';
 import { CONTROL_TAGS } from '@/lib/hive/control-tags';
+import { lockPageScroll } from '@/utility/scroll-lock';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BiHash, BiSearch } from 'react-icons/bi';
 
@@ -11,12 +12,12 @@ export const OPEN_PROJECT_EVENT = 'wilbor:open-project';
 export const OPEN_SEARCH_EVENT = 'wilbor:open-search';
 
 /** Campo de texto com foco: ali o "/" é digitação, não atalho. */
-function isTyping(target: EventTarget | null) {
+export function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   return Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
 }
 
-type SearchPost = {
+export type SearchPost = {
   permlink?: string
   title?: string
   tags?: string[]
@@ -26,16 +27,78 @@ type SearchPost = {
   isHidden?: boolean
 };
 
+export type SearchProject = { kind: 'project', permlink: string, title: string, tags: string[], thumb?: string };
+
 type Result =
   | { kind: 'tag', tag: string, count: number }
-  | { kind: 'project', permlink: string, title: string, tags: string[], thumb?: string };
+  | SearchProject;
 
 const MAX_TAGS = 6;
 const MAX_PROJECTS = 30;
 
-function normalize(value: string) {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export function normalizeSearch(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
+
+/**
+ * Um item por projeto, na ordem da grade (os posts vêm um por mídia).
+ * Projetos escondidos só para o artista logado, como na grade.
+ */
+export function useSearchProjects(posts: SearchPost[]): SearchProject[] {
+  const { isAdmin } = useHiveAuth();
+  return useMemo(() => {
+    const seen = new Set<string>();
+    const list: SearchProject[] = [];
+    for (const post of posts) {
+      const permlink = post.permlink;
+      if (!permlink || seen.has(permlink)) continue;
+      if (post.isHidden && !isAdmin) continue;
+      seen.add(permlink);
+      list.push({
+        kind: 'project',
+        permlink,
+        title: post.title || permlink,
+        tags: (post.tags || []).filter(tag => !CONTROL_TAGS.has(tag)),
+        thumb: post.thumbnailSrc || (post.type === 'photo' ? post.src : undefined),
+      });
+    }
+    return list;
+  }, [posts, isAdmin]);
+}
+
+/**
+ * Projetos que batem com a busca (já normalizada), dos mais parecidos aos
+ * menos: título que começa com a busca, depois palavra do título que começa
+ * com ela, depois título que só contém; achado só pela tag fica por último.
+ */
+export function rankProjects(projects: SearchProject[], q: string, limit: number): SearchProject[] {
+  const score = (project: SearchProject) => {
+    const title = normalizeSearch(project.title);
+    if (title.startsWith(q)) return 3;
+    if (title.split(/[^a-z0-9]+/).some(word => word.startsWith(q))) return 2;
+    if (title.includes(q)) return 1;
+    if (project.tags.some(tag => normalizeSearch(tag).includes(q))) return 0;
+    return -1;
+  };
+  return projects
+    .map(project => ({ project, s: score(project) }))
+    .filter(({ s }) => s >= 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, limit)
+    .map(({ project }) => project);
+}
+
+/** Tags que batem com a busca (já normalizada): as que começam com ela antes. */
+export function rankTags<T extends { tag: string, count: number }>(tags: T[], q: string): T[] {
+  return tags
+    .filter(({ tag }) => normalizeSearch(tag).includes(q))
+    .sort((a, b) =>
+      Number(normalizeSearch(b.tag).startsWith(q)) - Number(normalizeSearch(a.tag).startsWith(q))
+      || b.count - a.count);
+}
+
+/** O menu tem campo de busca próprio: com ele na tela, o "/" vai para lá. */
+export const MENU_SEARCH_SELECTOR = '[data-menu-search]';
 
 /**
  * Busca de projetos por nome ou tag, aberta com Ctrl+K (⌘K no Mac), com "/"
@@ -58,64 +121,26 @@ export default function ProjectSearch({
   onSelectProject: (permlink: string) => void
   onSelectTag: (tag: string) => void
 }) {
-  const { isAdmin } = useHiveAuth();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Um item por projeto, na ordem da grade.
-  const projects = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Extract<Result, { kind: 'project' }>[] = [];
-    for (const post of posts) {
-      const permlink = post.permlink;
-      if (!permlink || seen.has(permlink)) continue;
-      if (post.isHidden && !isAdmin) continue;
-      seen.add(permlink);
-      list.push({
-        kind: 'project',
-        permlink,
-        title: post.title || permlink,
-        tags: (post.tags || []).filter(tag => !CONTROL_TAGS.has(tag)),
-        thumb: post.thumbnailSrc || (post.type === 'photo' ? post.src : undefined),
-      });
-    }
-    return list;
-  }, [posts, isAdmin]);
+  const projects = useSearchProjects(posts);
 
   const results = useMemo<Result[]>(() => {
-    const q = normalize(query);
+    const q = normalizeSearch(query);
     if (!q) {
       return [
         ...tags.slice(0, MAX_TAGS).map(({ tag, count }) => ({ kind: 'tag' as const, tag, count })),
         ...projects.slice(0, 8),
       ];
     }
-    const tagResults = tags
-      .filter(({ tag }) => normalize(tag).includes(q))
-      .sort((a, b) =>
-        Number(normalize(b.tag).startsWith(q)) - Number(normalize(a.tag).startsWith(q))
-        || b.count - a.count)
+    const tagResults = rankTags(tags, q)
       .slice(0, MAX_TAGS)
       .map(({ tag, count }) => ({ kind: 'tag' as const, tag, count }));
-    // Título que começa com a busca vem antes do que só contém; projeto
-    // achado só pela tag fica por último.
-    const score = (project: typeof projects[number]) => {
-      const title = normalize(project.title);
-      if (title.startsWith(q)) return 3;
-      if (title.split(/[^a-z0-9]+/).some(word => word.startsWith(q))) return 2;
-      if (title.includes(q)) return 1;
-      if (project.tags.some(tag => normalize(tag).includes(q))) return 0;
-      return -1;
-    };
-    const projectResults = projects
-      .map(project => ({ project, s: score(project) }))
-      .filter(({ s }) => s >= 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, MAX_PROJECTS)
-      .map(({ project }) => project);
+    const projectResults = rankProjects(projects, q, MAX_PROJECTS);
     return [...tagResults, ...projectResults];
   }, [query, tags, projects]);
 
@@ -132,7 +157,7 @@ export default function ProjectSearch({
         event.stopPropagation();
         setOpen(current => !current);
       } else if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
-        && !isTyping(event.target)) {
+        && !isTyping(event.target) && !document.querySelector(MENU_SEARCH_SELECTOR)) {
         event.preventDefault();
         setOpen(true);
       }
@@ -150,11 +175,10 @@ export default function ProjectSearch({
     if (!open) return;
     setQuery('');
     setActive(0);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     // Depois de montar: o foco no input precisa do elemento na tela.
     requestAnimationFrame(() => inputRef.current?.focus());
-    return () => { document.body.style.overflow = previousOverflow; };
+    return unlock;
   }, [open]);
 
   useEffect(() => { setActive(0); }, [query]);

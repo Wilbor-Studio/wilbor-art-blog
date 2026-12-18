@@ -260,6 +260,8 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
           tagCounts: Object.fromEntries(projectsProps.tags.map((t: any) => [t.tag, t.count])),
           selectedTags,
           setSelectedTags: handleTagsChange,
+          posts: projectsProps.posts,
+          onSelectProject: handleSearchProject,
         }}
         onMenuItemClick={handleMenuItemClick}
         projectsOpen={projectsOpen}

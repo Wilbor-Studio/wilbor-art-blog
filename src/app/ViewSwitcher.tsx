@@ -1,6 +1,7 @@
 "use client";
 import { BiSearch } from 'react-icons/bi';
-import { OPEN_SEARCH_EVENT } from '@/components/ProjectSearch';
+import { OPEN_SEARCH_EVENT, SearchPost } from '@/components/ProjectSearch';
+import { isPageScrollLocked } from '@/utility/scroll-lock';
 import {
     PATH_GRID
 } from '@/app/paths';
@@ -32,6 +33,10 @@ export default function ViewSwitcher({
     tagCounts?: Record<string, number>;
     selectedTags: string[];
     setSelectedTags?: (tags: string[]) => void;
+    /** Itens da grade, para o campo de busca do menu achar projetos. */
+    posts?: SearchPost[];
+    /** Abre o card de um projeto achado no menu. */
+    onSelectProject?: (permlink: string) => void;
   }
   onMenuItemClick?: (href: string) => void;
   /** Grade de projetos aberta? Com onToggleProjects, a faixa do header abre e fecha a grade. */
@@ -53,6 +58,12 @@ export default function ViewSwitcher({
     const update = () => {
       ticking = false;
       const y = window.scrollY;
+      // Com menu ou painel aberto o header fica como está (a página pode
+      // ainda andar por scrollTo, ex.: ao marcar uma tag).
+      if (isPageScrollLocked()) {
+        lastY = y;
+        return;
+      }
       const delta = y - lastY;
       if (y < 120) setHeaderHidden(false);
       else if (delta > 8) setHeaderHidden(true);
@@ -138,6 +149,8 @@ export default function ViewSwitcher({
     tagCounts: drawerTagsProps?.tagCounts,
     selectedTags: drawerTagsProps?.selectedTags ?? [],
     setSelectedTags: drawerTagsProps?.setSelectedTags,
+    posts: drawerTagsProps?.posts,
+    onSelectProject: drawerTagsProps?.onSelectProject,
     menuItems,
     onMenuItemClick,
   };

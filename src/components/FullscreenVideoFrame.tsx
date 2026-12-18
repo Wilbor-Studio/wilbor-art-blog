@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BiExpand, BiX } from 'react-icons/bi';
+import { lockPageScroll } from '@/utility/scroll-lock';
 
 /**
  * Caixa de vídeo embutido (Vimeo, YouTube, IPFS) com botão de tela cheia
@@ -59,11 +60,10 @@ export default function FullscreenVideoFrame({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setIsFull(false);
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlock();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', fit);
       window.removeEventListener('orientationchange', fit);
