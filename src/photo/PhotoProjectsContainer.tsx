@@ -479,7 +479,9 @@ const MediaItem = ({
                     isFeatured={mainItem.isFeatured}
                 />
             )}
-            <div className={clsx(
+            {/* data-card-content: o container mede este bloco para saber
+                quantas linhas da grade o card aberto ocupa. */}
+            <div data-card-content="" className={clsx(
                 'w-full',
                 isExpanded && 'transition-all duration-300',
                 isExpanded
@@ -955,6 +957,42 @@ export default function PhotoGridContainer({
         setHasLargeContentMap(prev => ({ ...prev, [permlink]: isLarge }));
     };
     const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+    // Quantas linhas da grade o card aberto ocupa. Antes era um número fixo
+    // (row-span-6 no computador), e um post curto, só com um vídeo (ex.:
+    // KUSHAZE), ficava com metade do card vazia: a altura vinha das linhas
+    // preenchidas pelos cards ao lado, não do conteúdo. Agora mede o
+    // conteúdo e ocupa só as linhas de que ele precisa. O row-span das
+    // classes fica valendo até a primeira medida.
+    const [expandedRowSpan, setExpandedRowSpan] = useState<number | null>(null);
+    useEffect(() => {
+        setExpandedRowSpan(null);
+        if (expandedPermlinks.length !== 1) return;
+        const permlink = expandedPermlinks[0];
+        const card = cardRefs.current[permlink];
+        const grid = gridTopRef.current;
+        const content = card?.querySelector<HTMLElement>('[data-card-content]');
+        if (!card || !grid || !content) return;
+
+        const measure = () => {
+            const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+            // Altura de uma linha: a do menor card fechado da página. Os que
+            // ficam ao lado de um card aberto comprido saem esticados junto
+            // com a linha, então não servem de medida.
+            const closedHeights = Object.entries(cardRefs.current)
+                .filter(([key, el]) => key !== permlink && el?.isConnected)
+                .map(([, el]) => el!.offsetHeight)
+                .filter(height => height > 0);
+            const rowHeight = closedHeights.length ? Math.min(...closedHeights) : 280;
+            const span = Math.max(1, Math.ceil((content.offsetHeight + gap) / (rowHeight + gap)));
+            setExpandedRowSpan(previous => (previous === span ? previous : span));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(content);
+        observer.observe(grid);
+        return () => observer.disconnect();
+    }, [expandedPermlinks, columns, page]);
     useEffect(() => {
         if (typeof window === 'undefined') return;
         if (expandedPermlinks.length === 1) {
@@ -1036,6 +1074,9 @@ export default function PhotoGridContainer({
                                     outline: 'none',
                                     border: 'none',
                                     boxShadow: 'none',
+                                    ...(isExpanded && expandedRowSpan
+                                        ? { gridRow: `span ${expandedRowSpan} / span ${expandedRowSpan}` }
+                                        : null),
                                 }}
 		                                className={clsx(
 	                            'relative overflow-hidden w-full',
@@ -1051,7 +1092,9 @@ export default function PhotoGridContainer({
 	                                        ? (
                                             hasLargeContentMap[permlink]
                                                 ? 'col-span-2 sm:col-span-2 md:col-span-2 lg:col-span-2 row-span-6 sm:row-span-7 md:row-span-8'
-                                                : 'col-span-1 sm:col-span-1 md:col-span-2 lg:col-span-2 row-span-4 sm:row-span-5 md:row-span-6'
+                                                // Aberto, ocupa sempre 2 colunas: no celular, com 1 coluna
+                                                // (metade da tela), um vídeo ficava com ~150px de largura.
+                                                : 'col-span-2 row-span-4 sm:row-span-5 md:row-span-6'
                                         )
                                         : 'w-full',
 	                                )}
