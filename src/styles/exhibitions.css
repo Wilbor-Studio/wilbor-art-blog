@@ -148,18 +148,18 @@
  * Ficam juntos aqui para a escala ser ajustada num lugar só. Publicações é
  * uma faixa dentro de Exposições (.publications-band, logo abaixo).
  *
- * No claro, o header é #e5e5e5 (ViewSwitcher) e a escala sobe dele até
- * quase branco, em degraus de ~3,5; no escuro, sai do preto do header em
- * degraus de 7.
+ * Nos dois temas os degraus são de 7, para dar para perceber onde uma
+ * faixa acaba e a outra começa. No claro, o header é #c8c8c8 (ViewSwitcher)
+ * e a escala sobe dele até quase branco; no escuro, sai do preto do header.
  */
 :root {
-  --tone-about: #e8e8e8;
-  --tone-exhibitions: #ebebeb;
-  --tone-publications: #efefef;
-  --tone-sound: #f2f2f2;
-  --tone-partners: #f6f6f6;
-  --tone-contact: #f9f9f9;
-  --tone-footer: #fdfdfd;
+  --tone-about: #cfcfcf;
+  --tone-exhibitions: #d6d6d6;
+  --tone-publications: #dddddd;
+  --tone-sound: #e4e4e4;
+  --tone-partners: #ebebeb;
+  --tone-contact: #f2f2f2;
+  --tone-footer: #f9f9f9;
 }
 
 .dark {

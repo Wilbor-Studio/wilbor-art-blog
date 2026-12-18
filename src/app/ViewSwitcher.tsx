@@ -131,7 +131,7 @@ export default function ViewSwitcher({
 
   const isDarkMode = mounted && (theme === 'dark' || (theme === 'system' && systemTheme === 'dark'));
   // Header: preto no dark, uma faixa cinza-clara no light, com o restante da página permanecendo branco
-  const headerBgColor = isDarkMode ? '#000000' : '#e5e5e5'; // gray-200 aproximado do fundo cinza do header
+  const headerBgColor = isDarkMode ? '#000000' : '#c8c8c8'; // topo da escala de cinzas das faixas (--tone-* em exhibitions.css)
 
   const drawerProps = {
     tags: tagsToUse,
@@ -189,7 +189,7 @@ export default function ViewSwitcher({
                   // O tailwind.css dá borda, fundo, sombra e padding a todo <button>.
                   'pointer-events-auto border-0 bg-transparent shadow-none rounded-none p-0',
                   'mr-2 flex h-11 w-11 items-center justify-center md:mr-4',
-                  'text-gray-500 transition-opacity hover:opacity-75',
+                  'text-gray-600 dark:text-gray-500 transition-opacity hover:opacity-75',
                 ].join(' ')}
               >
                 <BiSearch size={26} aria-hidden />
