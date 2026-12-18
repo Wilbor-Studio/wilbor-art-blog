@@ -707,13 +707,6 @@ const MediaItem = ({
 };
 
 
-const PAGE_BUTTON = clsx(
-    'min-h-[44px] rounded-md border px-5 py-2.5 touch-manipulation',
-    'bg-transparent shadow-none transition-colors',
-    'border-neutral-400 text-neutral-700 hover:border-neutral-900 hover:text-neutral-950',
-    'dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-white dark:hover:text-white',
-);
-
 export default function PhotoGridContainer({
     sidebar,
     media = [],
@@ -1124,29 +1117,43 @@ export default function PhotoGridContainer({
                 {pageCount > 1 && (
                     <nav
                         aria-label="Páginas de projetos"
-                        className="mt-10 mb-4 flex items-center justify-center gap-4 font-mono text-xs uppercase tracking-wider"
+                        className="mt-10 mb-4 flex justify-center"
                     >
-                        {page > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => goToPage(page - 1)}
-                                className={PAGE_BUTTON}
-                            >
-                                página anterior
-                            </button>
-                        )}
-                        <span className="text-neutral-500 dark:text-neutral-400">
-                            {page + 1} / {pageCount}
-                        </span>
-                        {page < pageCount - 1 && (
-                            <button
-                                type="button"
-                                onClick={() => goToPage(page + 1)}
-                                className={PAGE_BUTTON}
-                            >
-                                próxima página
-                            </button>
-                        )}
+                        {/* Uma bolinha por página, no vermelho da marca: a
+                            atual cheia e maior, as outras mais claras. Cada
+                            uma leva direto à sua página. */}
+                        <div className="flex flex-wrap items-center justify-center">
+                            {Array.from({ length: pageCount }, (_, index) => {
+                                const current = index === page;
+                                return (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        onClick={() => { if (!current) goToPage(index); }}
+                                        aria-label={`Página ${index + 1} de ${pageCount}`}
+                                        aria-current={current ? 'page' : undefined}
+                                        title={`Página ${index + 1}`}
+                                        className={clsx(
+                                            // O tailwind.css dá borda, fundo e padding a todo <button>.
+                                            'border-0 bg-transparent shadow-none p-0 m-0 rounded-full',
+                                            'flex h-7 w-7 items-center justify-center touch-manipulation',
+                                            'group',
+                                            current ? 'cursor-default' : 'cursor-pointer',
+                                        )}
+                                    >
+                                        <span
+                                            aria-hidden
+                                            className={clsx(
+                                                'block rounded-full bg-[#c03131] transition-all duration-200',
+                                                current
+                                                    ? 'h-3 w-3'
+                                                    : 'h-2 w-2 opacity-35 group-hover:opacity-80',
+                                            )}
+                                        />
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </nav>
                 )}
             </div>
