@@ -122,8 +122,8 @@ export default function ViewSwitcher({
       active: currentSelection === 'som',
     }] : [],
     {
-      text: "PARCEIROS",
-      mobileText: "PARCEIROS",
+      text: "PARCEIROS / CONEXÕES",
+      mobileText: "PARCEIROS / CONEXÕES",
       href: `${PATH_GRID}#partners`,
       active: currentSelection === 'partners',
     },
