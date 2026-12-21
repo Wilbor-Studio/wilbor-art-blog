@@ -6,6 +6,7 @@ import Collapse from '@/components/Collapse';
 import useBottomPushReveal from '@/components/useBottomPushReveal';
 import CollapsibleSection from '@/components/CollapsibleSection';
 import FooterContactForm from '@/components/FooterContactForm';
+import SiteQrCode from '@/components/SiteQrCode';
 import EditPostButton, { SECTION_EDIT_CLASS } from '@/admin/EditPostButton';
 import Markdown from '@/components/Markdown';
 import { TEXT_SECTION_INNER, TEXT_SECTION_SHELL } from '@/components/textSection';
@@ -320,6 +321,10 @@ export default function Footer() {
                         className={`mx-auto w-full max-w-xl ${hasSideLogo ? 'md:mx-0 md:text-left' : ''}`}
                       />
                     )}
+                    {/* QR do site: para abrir no celular ou o artista mostrar. */}
+                    <SiteQrCode
+                      className={`mx-auto w-full max-w-xl justify-center ${hasSideLogo ? 'md:mx-0 md:justify-start' : ''}`}
+                    />
                   </div>
                 </div>
               </CollapsibleSection>
