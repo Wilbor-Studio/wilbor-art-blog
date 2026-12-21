@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import QRCode from 'qrcode';
+import { IconX } from './IconX';
 import SignatureDark from '../../public/wilborPhotos/Assinatura Escura.png';
 
 /**
@@ -257,10 +258,12 @@ function QrOverlay({
 
   // Sempre preto no branco, nos dois temas: é o contraste que as câmeras
   // leem melhor.
-  const overlayButton = [
-    printedButton,
-    'border-neutral-900 bg-white text-neutral-900',
-    'hover:bg-neutral-100',
+  // Ações discretas, só texto: a tela é do QR.
+  const textAction = [
+    'border-0 bg-transparent p-1 shadow-none',
+    'font-mono text-[11px] uppercase tracking-[0.2em] text-neutral-500',
+    'underline decoration-neutral-300 underline-offset-4',
+    'hover:text-neutral-900 hover:decoration-[#c03131]',
   ].join(' ');
 
   return createPortal(
@@ -269,41 +272,36 @@ function QrOverlay({
       aria-modal="true"
       aria-label="QR code do site"
       onClick={onClose}
-      // Fundo de papel levemente cinza para o cartão branco aparecer.
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-neutral-100 px-6 text-neutral-900"
+      // Tudo branco e sem moldura: só a assinatura, o QR e o endereço.
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white px-6 text-neutral-900"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <button
         type="button"
         onClick={onClose}
         aria-label="Fechar QR code"
-        className="absolute right-4 top-4 flex size-11 items-center justify-center border-0 bg-transparent p-0 text-3xl leading-none text-neutral-900 shadow-none sm:right-6 sm:top-6"
+        className="absolute right-3 top-3 flex size-14 items-center justify-center border-0 bg-transparent p-0 shadow-none transition-transform hover:scale-105 active:scale-95 sm:right-6 sm:top-6"
       >
-        ×
+        {/* O X desenhado pelo artista, com as cores padrão dele: branco no
+            tema claro e escuro no tema escuro. */}
+        <IconX size={48} />
       </button>
 
-      <div onClick={event => event.stopPropagation()} className="flex flex-col items-center gap-7">
-        {/* Cartão: a mesma cara de impresso dos botões do Contato, com a
-            sombra chapada vermelha maior. */}
-        <div
-          className="flex flex-col items-center gap-4 border-2 border-neutral-900 bg-white px-6 pb-6 pt-5 sm:px-8 sm:pb-7"
-          style={{ boxShadow: `10px 10px 0 0 ${BRAND_RED}` }}
-        >
-          <Image
-            src={SignatureDark}
-            alt="Wilbor Studio"
-            priority
-            className="h-auto w-[min(56vw,240px)] select-none"
-          />
-          <QrImage matrix={matrix} className="size-[min(72vw,50vh)]" />
-          <p className="m-0 font-mono text-xs uppercase tracking-[0.3em] sm:text-sm">{shortUrl}</p>
-        </div>
-        <div className="flex gap-3">
-          <button type="button" onClick={download} className={overlayButton}>
+      <div onClick={event => event.stopPropagation()} className="flex flex-col items-center">
+        <Image
+          src={SignatureDark}
+          alt="Wilbor Studio"
+          priority
+          className="mb-8 h-auto w-[min(44vw,180px)] select-none"
+        />
+        <QrImage matrix={matrix} className="size-[min(76vw,52vh)]" />
+        <p className="m-0 mt-5 font-mono text-xs uppercase tracking-[0.3em] text-neutral-500">{shortUrl}</p>
+        <div className="mt-10 flex gap-6">
+          <button type="button" onClick={download} className={textAction}>
             Baixar PNG
           </button>
-          <button type="button" onClick={share} className={overlayButton}>
-            {copied ? 'Link copiado' : 'Compartilhar link'}
+          <button type="button" onClick={share} className={textAction}>
+            {copied ? 'Link copiado' : 'Compartilhar'}
           </button>
         </div>
       </div>
