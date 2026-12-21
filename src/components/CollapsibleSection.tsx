@@ -47,8 +47,9 @@ export default function CollapsibleSection({
   onOpenChange,
   keepMounted = false,
   id,
+  contentOutside = false,
 }: {
-  children: React.ReactNode
+  children?: React.ReactNode
   label: string
   labelOpen?: string
   badge?: string
@@ -73,6 +74,12 @@ export default function CollapsibleSection({
   keepMounted?: boolean
   /** id do conteúdo, para links e aria-controls estáveis. */
   id?: string
+  /**
+   * O conteúdo mora fora daqui (com esse `id`), num bloco que quem usa abre
+   * e fecha com `open`: a grade de Projetos, que é mais larga que a coluna
+   * do título. Aqui fica só a faixa do título.
+   */
+  contentOutside?: boolean
 }) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const isOpen = open ?? internalOpen;
@@ -195,9 +202,11 @@ export default function CollapsibleSection({
       {action && <div className="shrink-0 empty:hidden">{action}</div>}
       </div>
 
-      <Collapse id={contentId} open={isOpen} keepMounted={keepMounted} className="pb-5">
-        {children}
-      </Collapse>
+      {!contentOutside && (
+        <Collapse id={contentId} open={isOpen} keepMounted={keepMounted} className="pb-5">
+          {children}
+        </Collapse>
+      )}
     </div>
   );
 }

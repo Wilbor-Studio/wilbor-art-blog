@@ -39,7 +39,7 @@ export default function ViewSwitcher({
     onSelectProject?: (permlink: string) => void;
   }
   onMenuItemClick?: (href: string) => void;
-  /** Grade de projetos aberta? Com onToggleProjects, a faixa do header abre e fecha a grade. */
+  /** Grade de projetos aberta? Com onToggleProjects, a faixa do header abre e fecha a grade. Sem ele, o toque só chama onToggleProjects (ex.: voltar ao início). */
   projectsOpen?: boolean;
   onToggleProjects?: () => void;
 }) {
@@ -174,14 +174,15 @@ export default function ViewSwitcher({
         data-band-header=""
         className="relative h-[var(--band-header-h,4rem)] w-full md:h-[var(--band-header-h,90px)]"
       >
-        {/* A faixa toda (fora o menu) abre e fecha a grade de projetos, como
-            o título das outras seções. Fora da página de projetos, a logo
+        {/* A faixa toda (fora o menu) abre e fecha o banner de projetos em
+            destaque, logo abaixo, como o título das outras seções. A grade
+            tem a faixa PROJETOS dela. Fora da página de projetos, a logo
             continua levando para lá. */}
         <div className="h-full w-full overflow-hidden">
           <BannerWilborSwitcher
             forceWhiteLogo
             onClick={onToggleProjects}
-            expanded={onToggleProjects ? Boolean(projectsOpen) : undefined}
+            expanded={onToggleProjects && projectsOpen !== undefined ? Boolean(projectsOpen) : undefined}
           />
         </div>
 

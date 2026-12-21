@@ -46,9 +46,15 @@ export default function useFillViewportBands() {
       const headerBase = height(header) - headerAdd;
 
       const banner = document.getElementById('construction-banner');
+      // O banner de destaques (foto, logo abaixo do header) não é faixa:
+      // ocupa a altura dele e as faixas dividem o resto.
+      const featured = document.getElementById('featured-banner');
       // 1px de folga: arredondamento de subpixel não pode criar rolagem; a
       // seção Contato (flex-1) absorve a sobra.
-      const available = window.innerHeight - (banner ? height(banner) : 0) - 1;
+      const available = window.innerHeight
+        - (banner ? height(banner) : 0)
+        - (featured ? height(featured) : 0)
+        - 1;
       const bands = rows.length + 2; // títulos + faixa final + header
       const target = available / bands;
 

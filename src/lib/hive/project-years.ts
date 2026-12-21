@@ -8,18 +8,46 @@
 /** Pelo permlink do post. */
 export const PROJECT_YEARS: Record<string, number> = {
   'sensei-20260111t142956992z': 2020,  // vimeo
-  'rap-do-surfista-1741242563593': 2022,
+  'jmxdlftq': 2022,
   'tkznbcmi': 2022,
-  'xsimmbzk': 2021,
+  'song-story-onerpm': 2021,
+  'kushaze-20261127': 2019,
   'marcelinho-da-lua-otto-20261125': 2019,
   'digitaldubs-gilberto-gil-20261124': 2019,
+  'baco-exu-mv-bill-sant-adl-20261127': 2018,
+  'rael-20261127': 2017,
   'rincon-sapiencia-20261125': 2017,
+  'rita-lee-20261128': 2012,
+  'mahmundi-20261129': 2016,  // vimeo
+  'alabama-shakes-20261129': 2013,  // vimeo
   'bnegao-20261124': 2011,  // vimeo
+  'tony-allen-20261129': 2012,
   'nacao-zumbi-20261124': 2009,  // vimeo
   'racionais-mcs-20260114t010646270z': 2013,
+  'braza-obra-utopia-20261129': 2017,
+  'manifesto-coletivo-xv-20261129': 2019,
+  'carve-ny-20261130': 2015,
+  'mocambo-berlin-20261130': 2013,
+  'curumin-20261130': 2015,  // vimeo
+  'republica-do-skate-20261130': 2011,
+  'o-processo-2-20261201': 2011,  // vimeo
   'studio-rj-20261125': 2011,
+  'leo-lopes-ama-a-xv-20261201': 2012,
+  'street-line-20250923t221443132z': 2016,
+  'rap-do-surfista-1741242563593': 2016,
   'viva-o-ludico-20261125': 2016,  // estimado
+  'xsimmbzk': 2006,
+  'sensei-20260111t143520752z': 2009,
   'abre-caminhos-20261125': 2009,
+  'o-processo-1-20261207': 2009,
+  'converse-2010-20261125': 2010,
+  'curumin-guizado-20261204': 2009,  // vimeo
+  'nike-20261126': 2012,  // estimado
+  'necessidade-basica-20261126': 2011,
+  'converse-2011-20261202': 2011,
+  'ska-sax-galerio-2014-20261126': 2014,
+  'color-bar-20261126': 2011,
+  'methafoto-20261127': 2011,  // estimado
   'munny-20251009t013310972z': 2010,  // vimeo
   'crail-trucks-enxaqueca': 2009,
   'golearte-copa-africa-2010-circo-voador': 2010,  // título

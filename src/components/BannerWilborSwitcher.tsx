@@ -17,7 +17,7 @@ export default function BannerWilborSwitcher({
   forceWhiteLogo?: boolean
   /** Substitui a ida para /projects (ex.: abrir e fechar a grade). */
   onClick?: () => void
-  /** Com onClick, estado da grade que ele controla (aria-expanded). */
+  /** Com onClick, estado do banner de destaques que ele controla (aria-expanded). */
   expanded?: boolean
 } = {}) {
   const router = useRouter();
@@ -51,8 +51,10 @@ export default function BannerWilborSwitcher({
         role: 'button',
         tabIndex: 0,
         'aria-expanded': expanded,
-        'aria-controls': 'projects-grid',
-        'aria-label': expanded ? 'Recolher projetos' : 'Mostrar projetos',
+        ...(expanded !== undefined && { 'aria-controls': 'featured-banner' }),
+        'aria-label': expanded === undefined
+          ? 'Voltar ao início'
+          : expanded ? 'Recolher projetos em destaque' : 'Mostrar projetos em destaque',
         onKeyDown: (e: React.KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
         },
@@ -62,26 +64,65 @@ export default function BannerWilborSwitcher({
         cursor: 'pointer',
       }}
     >
-      {/* Thumbnail do grafite como decoração de fundo - alinhada à direita */}
-      <div className="absolute inset-0 overflow-hidden">
-        <Image
-          src={backgroundSrc}
-          alt=""
-          fill
-          priority
-          className="object-contain object-right pointer-events-none select-none opacity-60"
-        />
-      </div>
+      {/* Grafite "Wilbor" como decoração de fundo. No header fica preso à
+          ponta direita da coluna das seções, atrás da lupa e do botão do
+          menu (que ficam nessa ponta). O desenho ocupa só a parte direita
+          do PNG, então no computador a caixa passa 7rem da coluna para a
+          seta do grafite ficar sob os ícones, e não terminar antes deles. */}
+      {forceWhiteLogo ? (
+        <div className="absolute inset-0 overflow-hidden px-4 sm:px-8 md:px-12">
+          <div className="relative mx-auto h-full w-full max-w-4xl">
+            <div className="absolute inset-y-0 left-0 right-0 md:-right-28">
+              <Image
+                src={backgroundSrc}
+                alt=""
+                fill
+                priority
+                className="object-contain object-right pointer-events-none select-none opacity-60"
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="absolute inset-0 overflow-hidden">
+          <Image
+            src={backgroundSrc}
+            alt=""
+            fill
+            priority
+            className="object-contain object-right pointer-events-none select-none opacity-60"
+          />
+        </div>
+      )}
 
-      {/* Assinatura / logo por cima - continua à esquerda */}
-      <div className={`relative h-full flex items-center ${forceWhiteLogo ? 'pl-3 sm:pl-5' : 'pl-0 sm:pl-1'}`}>
-        <Image
-          src={signatureSrc}
-          alt="Wilbor Studio logo"
-          className={`${forceWhiteLogo ? 'h-16 sm:h-20' : 'h-12 sm:h-24'} w-auto object-contain`}
-          priority
-        />
-      </div>
+      {/* Assinatura / logo por cima, à esquerda. No header (forceWhiteLogo)
+          ela fica na mesma coluna dos títulos das seções (mesmo padding e
+          largura máxima de textSection e do menu), alinhada com o início
+          deles. O PNG tem 32px de sobra transparente à esquerda em 576px
+          (5,56% da largura): o translate tira essa sobra para o traço, e
+          não a caixa da imagem, começar na linha dos títulos. */}
+      {forceWhiteLogo ? (
+        <div className="relative h-full px-4 sm:px-8 md:px-12">
+          <div className="mx-auto flex h-full w-full max-w-4xl items-center">
+            <Image
+              src={signatureSrc}
+              alt="Wilbor Studio logo"
+              className="h-16 sm:h-20 w-auto object-contain"
+              style={{ transform: 'translateX(-5.56%)' }}
+              priority
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="relative h-full flex items-center pl-0 sm:pl-1">
+          <Image
+            src={signatureSrc}
+            alt="Wilbor Studio logo"
+            className="h-12 sm:h-24 w-auto object-contain"
+            priority
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -6,17 +6,43 @@ import Collapse from '@/components/Collapse';
 import useBottomPushReveal from '@/components/useBottomPushReveal';
 import CollapsibleSection from '@/components/CollapsibleSection';
 import FooterContactForm from '@/components/FooterContactForm';
+import SiteQrCode from '@/components/SiteQrCode';
 import EditPostButton, { SECTION_EDIT_CLASS } from '@/admin/EditPostButton';
 import Markdown from '@/components/Markdown';
 import { TEXT_SECTION_INNER, TEXT_SECTION_SHELL } from '@/components/textSection';
 import { getAllPostsByBlog, getUserAccount } from '@/../lib/hive/hive-client';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { extractContactTargets, type ContactTargets } from '@/utility/contact-targets';
+import Image from 'next/image';
+import SignatureLight from '../../public/wilborPhotos/Assinatura Clara.png';
+import SignatureDark from '../../public/wilborPhotos/Assinatura Escura.png';
 
 // Logo do estúdio na seção Contato: escondida por enquanto, a pedido do
 // artista. O componente e a imagem do post continuam no projeto; para trazer
 // de volta, basta voltar para true.
 const SHOW_STUDIO_LOGO: boolean = false;
+
+// Em teste: a assinatura "Wilbor studio" do header à esquerda do Contato.
+// Para tirar, basta voltar para false.
+const SHOW_HEADER_SIGNATURE: boolean = true;
+
+/**
+ * Assinatura do header (clara no tema escuro, escura no claro), grande ao
+ * lado do formulário. O arquivo tem 576px de largura: em tela comum fica
+ * nítido em qualquer um destes tamanhos; em tela de alta densidade (2x),
+ * acima de 288px ele é ampliado e pode suavizar um pouco. Para ficar 100%
+ * nítido grande assim, precisa de um arquivo maior (1000px ou SVG).
+ */
+function ContactSignature() {
+  const className = 'h-auto w-[260px] md:w-[300px] lg:w-[400px] xl:w-[440px] select-none pointer-events-none';
+  const sizes = '(min-width: 1280px) 440px, (min-width: 1024px) 400px, (min-width: 768px) 300px, 260px';
+  return (
+    <>
+      <Image src={SignatureDark} alt="Wilbor Studio" sizes={sizes} quality={90} className={`${className} dark:hidden`} />
+      <Image src={SignatureLight} alt="Wilbor Studio" sizes={sizes} quality={90} className={`${className} hidden dark:block`} />
+    </>
+  );
+}
 
 const TITLE_KEYWORDS = [
   'rodape',
@@ -207,6 +233,7 @@ export default function Footer() {
   const footerPost = !loading && !error ? posts[0] : undefined;
   const logo = footerPost ? extractImagesFromPost(footerPost)[0] : undefined;
   const shownLogo = SHOW_STUDIO_LOGO ? logo : undefined;
+  const hasSideLogo = Boolean(shownLogo) || SHOW_HEADER_SIGNATURE;
   const hasForm = Boolean(contactTargets.whatsapp || contactTargets.email);
 
   const { isAdmin, isReady } = useHiveAuth();
@@ -258,13 +285,17 @@ export default function Footer() {
                 <div
                   className={[
                     'grid items-start gap-8 pt-2',
-                    shownLogo && 'md:grid-cols-[auto_minmax(0,1fr)] md:gap-12',
+                    hasSideLogo && 'md:grid-cols-[auto_minmax(0,1fr)] md:gap-12',
                   ].filter(Boolean).join(' ')}
                 >
                   {/* Marca */}
-                  {shownLogo && (
+                  {shownLogo ? (
                     <div className="flex justify-center md:justify-start">
                       <StudioLogo src={shownLogo.src} />
+                    </div>
+                  ) : SHOW_HEADER_SIGNATURE && (
+                    <div className="flex justify-center md:justify-start md:self-center">
+                      <ContactSignature />
                     </div>
                   )}
 
@@ -276,7 +307,7 @@ export default function Footer() {
                         className={[
                           'footer-contact flex justify-center',
                           // Com a logo ao lado, a lista acompanha a coluna.
-                          shownLogo && 'md:justify-start md:[&_.contato-lista]:!justify-start',
+                          hasSideLogo && 'md:justify-start md:[&_.contato-lista]:!justify-start',
                         ].filter(Boolean).join(' ')}
                       >
                         <Markdown className="markdown-contact">
@@ -287,9 +318,13 @@ export default function Footer() {
                     {hasForm && (
                       <FooterContactForm
                         targets={contactTargets}
-                        className={`mx-auto w-full max-w-xl ${shownLogo ? 'md:mx-0' : ''}`}
+                        className={`mx-auto w-full max-w-xl ${hasSideLogo ? 'md:mx-0 md:text-left' : ''}`}
                       />
                     )}
+                    {/* QR do site: para abrir no celular ou o artista mostrar. */}
+                    <SiteQrCode
+                      className={`mx-auto w-full max-w-xl justify-center ${hasSideLogo ? 'md:mx-0 md:justify-start' : ''}`}
+                    />
                   </div>
                 </div>
               </CollapsibleSection>

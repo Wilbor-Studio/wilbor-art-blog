@@ -526,48 +526,40 @@
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Botões WhatsApp / E-mail do Contato (efeito "border beam"): um feixe de
-   luz na cor do texto dá a volta na borda o tempo todo.
-   O ::before cobre exatamente a borda de 1px; a máscara recorta o miolo,
-   e o gradiente cônico gira com o ângulo animado via @property. */
-@property --contact-beam-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
+/* Botões WhatsApp / E-mail do Contato, com cara de impresso: cantos retos,
+   borda de tinta e uma sombra chapada no vermelho da marca, deslocada como
+   o registro fora do lugar de uma risografia ou serigrafia em duas cores.
+   Ao passar o mouse o botão desce um pouco na sombra; ao clicar, assenta
+   nela por inteiro, como um carimbo. Sem mensagem ainda, o vermelho fica
+   mais apagado (o botão ainda não age). */
 .contact-button {
-  position: relative;
-  isolation: isolate;
+  --contact-offset: 4px;
+  border-radius: 0;
+  box-shadow: var(--contact-offset) var(--contact-offset) 0 0 #c03131;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out,
+    color 150ms, border-color 150ms;
 }
 
-.contact-button::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--contact-beam-angle),
-    transparent 0deg 270deg,
-    currentColor 330deg,
-    transparent 360deg
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  animation: contact-beam-spin 3.2s linear infinite;
+.contact-button:hover {
+  --contact-offset: 2px;
+  transform: translate(2px, 2px);
 }
 
-@keyframes contact-beam-spin {
-  to { --contact-beam-angle: 360deg; }
+.contact-button:active {
+  --contact-offset: 0px;
+  transform: translate(4px, 4px);
+}
+
+.contact-button[aria-disabled='true'] {
+  box-shadow: var(--contact-offset) var(--contact-offset) 0 0 rgb(192 49 49 / 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .artist-door-cursor,
-  .artist-door-button,
-  .contact-button::before {
+  .artist-door-button {
     animation: none;
+  }
+  .contact-button {
+    transition: none;
   }
 }

@@ -19,8 +19,9 @@ const MAX_RATIO = 2;
  *
  * Usa a rolagem nativa com encaixe (scroll-snap): no toque a imagem
  * acompanha o dedo, com a inércia do próprio iPhone/iPad, e para sempre
- * alinhada. As setas nas laterais deslizam até a vizinha; a anterior some
- * na primeira imagem e a próxima, na última (sem dar a volta).
+ * alinhada. Sem setas: um clique (ou toque) na metade esquerda da imagem
+ * volta uma e na metade direita avança uma, sem dar a volta. No computador
+ * também dá para arrastar com o mouse, que a rolagem nativa não faz.
  *
  * Fora da tela cheia, a proporção vem da primeira imagem (dentro de
  * 3:4 a 2:1) e as outras são recortadas nesse formato, como no Instagram:
@@ -104,19 +105,72 @@ export default function ImageCarousel({
     if (next !== current) scrollToIndex(next, true);
   };
 
+  // Arrastar com o mouse (no toque a rolagem nativa já acompanha o dedo).
+  // Durante o arraste o encaixe fica desligado para a imagem seguir o mouse;
+  // ao soltar, passa para a vizinha se andou mais que DRAG_THRESHOLD.
+  const drag = useRef({ active: false, moved: false, startX: 0, startScroll: 0, dx: 0 });
+  const DRAG_THRESHOLD = 50;
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (!el || count < 2 || event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag.current = { active: true, moved: false, startX: event.clientX, startScroll: el.scrollLeft, dx: 0 };
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const state = drag.current;
+    if (state.active) {
+      state.dx = event.clientX - state.startX;
+      if (!state.moved && Math.abs(state.dx) > 5) {
+        state.moved = true;
+        el.setPointerCapture(event.pointerId);
+        el.style.scrollSnapType = 'none';
+        el.style.cursor = 'grabbing';
+      }
+      if (state.moved) el.scrollLeft = state.startScroll - state.dx;
+      return;
+    }
+    if (event.pointerType !== 'mouse' || count < 2) return;
+    // Mãozinha só onde o clique leva a algum lugar.
+    const rect = el.getBoundingClientRect();
+    const left = event.clientX - rect.left < rect.width / 2;
+    el.style.cursor = (left ? current > 0 : current < count - 1) ? 'pointer' : '';
+  };
+
+  const endDrag = () => {
+    const el = scrollerRef.current;
+    const state = drag.current;
+    if (!el || !state.active) return;
+    state.active = false;
+    if (!state.moved) return;
+    el.style.scrollSnapType = 'x mandatory';
+    el.style.cursor = '';
+    const step = state.dx <= -DRAG_THRESHOLD ? 1 : state.dx >= DRAG_THRESHOLD ? -1 : 0;
+    const next = Math.min(count - 1, Math.max(0, current + step));
+    scrollToIndex(next, true);
+  };
+
+  // Clique/toque: metade esquerda volta, metade direita avança. Depois de
+  // um arraste, o clique que o navegador dispara ao soltar é ignorado.
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (!el || count < 2) return;
+    if (drag.current.moved) {
+      drag.current.moved = false;
+      return;
+    }
+    event.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    go(event.clientX - rect.left < rect.width / 2 ? -1 : 1);
+  };
+
   if (count === 0) return null;
 
   const aspectRatio = fullscreen
     ? undefined
     : ratio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio)) : 4 / 3;
-
-  const arrowBase = [
-    'absolute top-1/2 z-10 -translate-y-1/2',
-    'flex items-center justify-center rounded-full border-0 p-0',
-    'bg-white/90 text-neutral-900 shadow-md backdrop-blur-sm',
-    'transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white',
-    fullscreen ? 'h-11 w-11' : 'h-9 w-9',
-  ].join(' ');
 
   return (
     <div
@@ -130,6 +184,14 @@ export default function ImageCarousel({
         <div
           ref={scrollerRef}
           onScroll={onScroll}
+          onClick={onClick}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onMouseLeave={() => {
+            if (!drag.current.active && scrollerRef.current) scrollerRef.current.style.cursor = '';
+          }}
           className="carousel-scroller flex w-full overflow-x-auto overflow-y-hidden"
           style={{
             scrollSnapType: 'x mandatory',
@@ -185,32 +247,6 @@ export default function ImageCarousel({
           })}
         </div>
 
-        {count > 1 && current > 0 && (
-          <button
-            type="button"
-            aria-label="Imagem anterior"
-            onClick={event => {
-              event.stopPropagation();
-              go(-1);
-            }}
-            className={`${arrowBase} left-2 sm:left-3`}
-          >
-            <Chevron direction="left" />
-          </button>
-        )}
-        {count > 1 && current < count - 1 && (
-          <button
-            type="button"
-            aria-label="Próxima imagem"
-            onClick={event => {
-              event.stopPropagation();
-              go(1);
-            }}
-            className={`${arrowBase} right-2 sm:right-3`}
-          >
-            <Chevron direction="right" />
-          </button>
-        )}
       </div>
 
       {count > 1 && (
@@ -247,14 +283,3 @@ export default function ImageCarousel({
   );
 }
 
-function Chevron({ direction }: { direction: 'left' | 'right' }) {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d={direction === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}
-      />
-    </svg>
-  );
-}
