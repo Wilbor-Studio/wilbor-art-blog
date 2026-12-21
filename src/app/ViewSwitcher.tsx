@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import DrawerTagsDesktop from '../../app/projects/DrawerTagsDesktop';
 import DrawerTagsMobile from '../../app/projects/DrawerTagsMobile';
 
-export type SwitcherSelection = 'projects' | 'about' | 'exhibitions' | 'som' | 'partners' | 'contact';
+export type SwitcherSelection = 'destaques' | 'projects' | 'about' | 'exhibitions' | 'som' | 'partners' | 'contact';
 
 export default function ViewSwitcher({
   currentSelection,
@@ -96,6 +96,13 @@ export default function ViewSwitcher({
 
   const hasSoundSection = useHasSoundSection();
   const menuItems = [
+    // O banner do topo; a grade de projetos vem logo abaixo.
+    {
+      text: "DESTAQUES",
+      mobileText: "DESTAQUES",
+      href: `${PATH_GRID}#destaques`,
+      active: currentSelection === 'destaques',
+    },
     {
       text: "PROJETOS",
       mobileText: "PROJETOS",

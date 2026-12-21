@@ -25,7 +25,7 @@ const MemoizedExhibitionsContent = memo(ExhibitionsContent);
 const MemoizedPartnersContent = memo(PartnersContent);
 
 export default function ProjectsOnePageClient({ projectsProps }: { projectsProps: any }) {
-  const [activeSection, setActiveSection] = useState<SwitcherSelection>('projects');
+  const [activeSection, setActiveSection] = useState<SwitcherSelection>('destaques');
   // Tags marcadas no filtro (várias; ver utility/tag-filter).
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   // A grade fica na seção PROJETOS, abaixo do banner de destaques, e
@@ -125,6 +125,18 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
     }
     
     if (targetId) {
+      // Destaques: o banner é o topo da página. Abre se estiver recolhido e
+      // volta ao início, com a URL limpa.
+      if (targetId === 'destaques') {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.hash = '';
+        window.history.replaceState(null, '', PATH_GRID + cleanUrl.search);
+        setFeaturedOpen(true);
+        setActiveSection('destaques');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
       if (targetId === 'projects') {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('tag');
@@ -229,8 +241,7 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
           const distance = Math.abs(sectionCenter - viewportCenter);
           if (distance < minDistance) {
             minDistance = distance;
-            // O banner de destaques é o topo da página: URL limpa, sem hash.
-            closestId = (sec.id === 'destaques' ? 'projects' : sec.id) as SwitcherSelection;
+            closestId = sec.id as SwitcherSelection;
           }
         }
       });
@@ -240,13 +251,21 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
         closestId = 'projects';
       }
 
+      // No topo da página, com o banner aberto, a seção é Destaques (com
+      // as faixas fechadas, a mais perto do centro seria outra).
+      const banner = document.getElementById('featured-banner');
+      if (window.scrollY < 8 && banner && banner.getBoundingClientRect().height > 0) {
+        closestId = 'destaques';
+      }
+
       setActiveSection(closestId);
 
       // Preservar query params ao atualizar a URL
       const url = new URL(window.location.href);
       const queryString = url.search;
+      // Destaques (o topo) e Projetos ficam com a URL limpa, sem hash.
       const targetUrl =
-        closestId === 'projects' 
+        closestId === 'projects' || closestId === 'destaques' 
           ? PATH_GRID + queryString 
           : `${PATH_GRID}${queryString}#${closestId}`;
       const currentUrl = window.location.pathname + window.location.search + window.location.hash;
