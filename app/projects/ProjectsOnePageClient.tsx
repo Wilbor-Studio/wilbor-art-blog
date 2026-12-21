@@ -4,6 +4,9 @@ import ViewSwitcher, { SwitcherSelection } from '@/app/ViewSwitcher';
 import About from '@/app/about/page';
 import { PATH_GRID } from '@/app/paths';
 import Collapse from '@/components/Collapse';
+import CollapsibleSection from '@/components/CollapsibleSection';
+import FeaturedBanner from '@/components/FeaturedBanner';
+import { TEXT_SECTION_INNER, TEXT_SECTION_SHELL } from '@/components/textSection';
 import useFillViewportBands from '@/components/useFillViewportBands';
 import { readTagsFromParams, writeTagsToUrl } from '@/utility/tag-filter';
 import ExhibitionsContent from '@/components/ExhibitionsContent';
@@ -25,17 +28,30 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
   const [activeSection, setActiveSection] = useState<SwitcherSelection>('projects');
   // Tags marcadas no filtro (várias; ver utility/tag-filter).
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  // A grade começa aberta (é a vitrine do site) e pode ser recolhida pelo
-  // toque na faixa do header. Abre sozinha quando a pessoa escolhe uma tag,
-  // chega por link de projeto ou toca em "PROJETOS" no menu.
-  const [projectsOpen, setProjectsOpen] = useState(true);
+  // A grade fica na seção PROJETOS, abaixo do banner de destaques, e
+  // começa fechada como as outras seções. Abre pela faixa dela, pelo "ver
+  // projeto" do banner, ao escolher uma tag, ao chegar por link de projeto
+  // ou ao tocar em "PROJETOS" no menu.
+  const [projectsOpen, setProjectsOpen] = useState(false);
   // Com tudo fechado, as faixas das seções dividem a altura da tela.
   useFillViewportBands();
-  const toggleProjects = useCallback(() => {
-    setProjectsOpen(open => !open);
-    // Volta ao topo para a pessoa ver o resultado do toque (recolher no
-    // meio da grade faria o conteúdo pular).
+  // Banner de destaques: começa aberto e recolhe/abre pelo toque na faixa
+  // do header (a da logo), como a grade fazia antes.
+  const [featuredOpen, setFeaturedOpen] = useState(true);
+  const toggleFeatured = useCallback(() => {
+    setFeaturedOpen(open => !open);
+    // Volta ao topo para a pessoa ver o resultado do toque.
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+  // Rola até a faixa PROJETOS, logo abaixo do header.
+  const scrollToProjects = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const section = document.getElementById('projects');
+      if (!section) return;
+      const headerHeight = document.querySelector('header')?.getBoundingClientRect().height ?? 0;
+      const y = section.getBoundingClientRect().top + window.scrollY - headerHeight;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    });
   }, []);
 
   const searchParams = useSearchParams();
@@ -75,6 +91,11 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
     setSelectedTags(tags);
     if (tags.length > 0) setProjectsOpen(true);
   }, []);
+  // Tag escolhida no menu: além de filtrar, leva até a grade.
+  const handleDrawerTagsChange = useCallback((tags: string[]) => {
+    handleTagsChange(tags);
+    if (tags.length > 0) scrollToProjects();
+  }, [handleTagsChange, scrollToProjects]);
 
   // Busca (Ctrl+K): abre a grade, se estiver recolhida, e pede a ela o
   // projeto, ou filtra pela tag e rola até o começo da grade.
@@ -86,8 +107,8 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
     // Fecha o card aberto (e tira o projeto da URL) antes de filtrar.
     window.dispatchEvent(new CustomEvent('wilbor:close-expanded-project'));
     handleTagsChange([tag]);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [handleTagsChange]);
+    scrollToProjects();
+  }, [handleTagsChange, scrollToProjects]);
 
   // Handler para navegação por hash (scroll suave até a seção)
   const handleMenuItemClick = useCallback((href: string) => {
@@ -116,7 +137,7 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
         setProjectsOpen(true);
         window.dispatchEvent(new CustomEvent('wilbor:close-expanded-project'));
         router.replace(PATH_GRID + cleanUrl.search);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollToProjects();
         return;
       }
 
@@ -174,7 +195,7 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
       // Fallback: se não encontrar a seção, recarrega a página
       window.location.href = href;
     }
-  }, [router]);
+  }, [router, scrollToProjects]);
 
   // Atualiza rota /projects#secao conforme o usuário rola (scroll spy baseado na seção mais próxima do centro)
   useEffect(() => {
@@ -208,7 +229,8 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
           const distance = Math.abs(sectionCenter - viewportCenter);
           if (distance < minDistance) {
             minDistance = distance;
-            closestId = sec.id as SwitcherSelection;
+            // O banner de destaques é o topo da página: URL limpa, sem hash.
+            closestId = (sec.id === 'destaques' ? 'projects' : sec.id) as SwitcherSelection;
           }
         }
       });
@@ -259,15 +281,17 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
           tags: projectsProps.tags.map((t: any) => t.tag),
           tagCounts: Object.fromEntries(projectsProps.tags.map((t: any) => [t.tag, t.count])),
           selectedTags,
-          setSelectedTags: handleTagsChange,
+          setSelectedTags: handleDrawerTagsChange,
           posts: projectsProps.posts,
           onSelectProject: handleSearchProject,
         }}
         onMenuItemClick={handleMenuItemClick}
-        projectsOpen={projectsOpen}
-        onToggleProjects={toggleProjects}
+        projectsOpen={featuredOpen}
+        onToggleProjects={toggleFeatured}
       />
-      <ClosedBandsShimmer gridOpen={projectsOpen} />
+      {/* O banner aberto conta como aberto; a faixa PROJETOS entra pela
+          conta das faixas (aria-expanded). */}
+      <ClosedBandsShimmer gridOpen={featuredOpen} />
       <ProjectSearch
         posts={projectsProps.posts}
         tags={projectsProps.tags}
@@ -276,14 +300,34 @@ export default function ProjectsOnePageClient({ projectsProps }: { projectsProps
       />
 
       <div className="flex flex-col w-full">
-        {/* PROJETOS: a grade de cards. Recolhe tocando na faixa do header,
-            sem título na página. Fechada, só esconde (não desmonta): projeto
+        {/* PROJETOS EM DESTAQUE: splash logo abaixo do header, sem faixa de
+            título própria; o header abre e fecha. */}
+        <FeaturedBanner posts={projectsProps.posts} open={featuredOpen} onOpenProject={handleSearchProject} />
+
+        {/* PROJETOS: faixa de título como as outras seções (acordeão com
+            elas) e, abaixo, a grade de cards, mais larga que a coluna do
+            título. Fechada, a grade só esconde (não desmonta): projeto
             aberto e filtro continuam onde estavam ao reabrir. */}
         <section
           id="projects"
-          className="w-full bg-white dark:bg-neutral-950"
+          className="w-full bg-[var(--tone-projects)]"
         >
-          <Collapse id="projects-grid" open={projectsOpen} keepMounted className="min-h-screen pt-6 md:pt-8">
+          <div className="max-w-6xl mx-auto">
+            <div className={TEXT_SECTION_SHELL}>
+              <div className={TEXT_SECTION_INNER}>
+                <CollapsibleSection
+                  size="title"
+                  label="Projetos"
+                  labelOpen="Projetos"
+                  id="projects-grid"
+                  open={projectsOpen}
+                  onOpenChange={setProjectsOpen}
+                  contentOutside
+                />
+              </div>
+            </div>
+          </div>
+          <Collapse id="projects-grid" open={projectsOpen} keepMounted className="min-h-screen bg-white pt-6 dark:bg-neutral-950 md:pt-8">
             <MemoizedProjectsClient
               {...projectsProps}
               hideSwitcher={true}
