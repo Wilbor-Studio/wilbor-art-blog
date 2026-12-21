@@ -17,6 +17,7 @@ import 'swiper/css';
 import 'swiper/css/pagination';
 import { extractImagesFromMarkdown } from './components/markdownUtils';
 import { Media, PhotoGridContainerProps } from './components/types';
+import PageArrow from './PageArrow';
 
 const formatPinataUrl = (url: string): string => {
     if (!url) return '';
@@ -86,9 +87,14 @@ function enhanceMediaWithMetadata(media: Media[]): Media[] {
     });
 }
 
-// A grade mostra no máximo 4 fileiras por página. Colunas iguais às do grid
-// abaixo: 2 no celular, 3 a partir do md (768px), 4 a partir do lg (1024px).
+// Fileiras por página: 4 no computador e no iPad, 3 no celular (cards mais
+// altos lá, com título maior). Colunas iguais às do grid abaixo: 2 no
+// celular, 3 a partir do md (768px), 4 a partir do lg (1024px).
 const ROWS_PER_PAGE = 4;
+const ROWS_PER_PAGE_MOBILE = 3;
+// Bolinhas de página visíveis de uma vez no celular, entre as duas setas (as
+// outras aparecem conforme a página muda; no computador aparecem todas).
+const MOBILE_DOTS = 7;
 
 // Onda de cor dos cards no toque: começo depois que a grade aparece, tempo
 // entre uma fileira e a de baixo, quanto cada uma fica acesa e a cada
@@ -514,7 +520,7 @@ const MediaItem = ({
                                         }
                                     >
                                         <div className="flex w-full items-start gap-1.5 mt-0 mb-0.5">
-                                            <div className="flex-1 min-w-0 text-xs font-medium line-clamp-2 text-left !text-gray-500 dark:!text-[#888888] transition-colors duration-100">
+                                            <div className="flex-1 min-w-0 text-base font-medium line-clamp-2 text-left !text-gray-500 dark:!text-[#888888] transition-colors duration-100">
                                                 {mainItem.title}
                                             </div>
                                             {shareButton('sm', '!text-gray-500 dark:!text-[#888888]')}
@@ -726,7 +732,7 @@ export default function PhotoGridContainer({
     // página continua sendo a que contém esse projeto.
     const [pageAnchor, setPageAnchor] = useState(0);
     const columns = useGridColumns();
-    const pageSize = ROWS_PER_PAGE * columns;
+    const pageSize = (columns <= 2 ? ROWS_PER_PAGE_MOBILE : ROWS_PER_PAGE) * columns;
     const gridTopRef = useRef<HTMLDivElement | null>(null);
     // Onda de cor (card-wave em tailwind.css), só em telas de toque (iPad e
     // iPhone, onde não existe hover; no computador o hover já faz isso): com
@@ -870,6 +876,36 @@ export default function PhotoGridContainer({
             window.scrollTo({ top: y, behavior: 'smooth' });
         }
     }, [pageSize]);
+
+    // Setas de página anterior / próxima, nas pontas das bolinhas. Na
+    // primeira e na última página a seta que não leva a lugar nenhum some,
+    // mas guarda o lugar para as bolinhas não pularem de posição.
+    const arrowButton = (direction: 'left' | 'right') => {
+        const target = direction === 'left' ? page - 1 : page + 1;
+        const enabled = target >= 0 && target < pageCount;
+        return (
+            <button
+                type="button"
+                onClick={() => { if (enabled) goToPage(target); }}
+                disabled={!enabled}
+                aria-label={direction === 'left' ? 'Página anterior' : 'Próxima página'}
+                title={direction === 'left' ? 'Página anterior' : 'Próxima página'}
+                className={clsx(
+                    // O tailwind.css dá borda, fundo e padding a todo <button>.
+                    'border-0 bg-transparent shadow-none p-0 m-0',
+                    'flex h-11 w-11 shrink-0 items-center justify-center touch-manipulation',
+                    'text-[#c03131] transition-transform duration-150',
+                    enabled
+                        ? direction === 'left'
+                            ? 'cursor-pointer hover:-translate-x-0.5 active:-translate-x-1'
+                            : 'cursor-pointer hover:translate-x-0.5 active:translate-x-1'
+                        : 'invisible',
+                )}
+            >
+                <PageArrow direction={direction} className="h-5 w-8" />
+            </button>
+        );
+    };
 
     // Tag tocada num card: filtra só por ela (se já era o único filtro,
     // desmarca). Para somar tags, o menu.
@@ -1117,14 +1153,28 @@ export default function PhotoGridContainer({
                 {pageCount > 1 && (
                     <nav
                         aria-label="Páginas de projetos"
-                        className="mt-10 mb-4 flex justify-center"
+                        className="mt-10 mb-4 flex items-center justify-center gap-1 sm:gap-3"
                     >
+                        {arrowButton('left')}
                         {/* Uma bolinha por página, no vermelho da marca: a
                             atual cheia e maior, as outras mais claras. Cada
                             uma leva direto à sua página. */}
                         <div className="flex flex-wrap items-center justify-center">
                             {Array.from({ length: pageCount }, (_, index) => {
                                 const current = index === page;
+                                // No celular cabem só MOBILE_DOTS bolinhas bem
+                                // espaçadas: uma janela que acompanha a página
+                                // atual. As das pontas ficam menores quando há
+                                // mais páginas além delas.
+                                const windowStart = Math.min(
+                                    Math.max(0, page - Math.floor(MOBILE_DOTS / 2)),
+                                    Math.max(0, pageCount - MOBILE_DOTS),
+                                );
+                                const windowEnd = windowStart + MOBILE_DOTS - 1;
+                                const outsideMobile = index < windowStart || index > windowEnd;
+                                const mobileEdge =
+                                    (index === windowStart && windowStart > 0) ||
+                                    (index === windowEnd && windowEnd < pageCount - 1);
                                 return (
                                     <button
                                         key={index}
@@ -1136,7 +1186,8 @@ export default function PhotoGridContainer({
                                         className={clsx(
                                             // O tailwind.css dá borda, fundo e padding a todo <button>.
                                             'border-0 bg-transparent shadow-none p-0 m-0 rounded-full',
-                                            'flex h-7 w-7 items-center justify-center touch-manipulation',
+                                            'h-7 w-9 sm:w-7 items-center justify-center touch-manipulation',
+                                            outsideMobile ? 'hidden sm:flex' : 'flex',
                                             'group',
                                             current ? 'cursor-default' : 'cursor-pointer',
                                         )}
@@ -1147,13 +1198,16 @@ export default function PhotoGridContainer({
                                                 'block rounded-full bg-[#c03131] transition-all duration-200',
                                                 current
                                                     ? 'h-3 w-3'
-                                                    : 'h-2 w-2 opacity-35 group-hover:opacity-80',
+                                                    : mobileEdge
+                                                        ? 'h-1.5 w-1.5 sm:h-2 sm:w-2 opacity-35 group-hover:opacity-80'
+                                                        : 'h-2 w-2 opacity-35 group-hover:opacity-80',
                                             )}
                                         />
                                     </button>
                                 );
                             })}
                         </div>
+                        {arrowButton('right')}
                     </nav>
                 )}
             </div>
